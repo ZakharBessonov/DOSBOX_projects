@@ -1,4 +1,4 @@
-Turbo Assembler	 Version 4.1	    11/02/26 23:05:33	    Page 1
+Turbo Assembler	 Version 4.1	    12/02/26 00:20:28	    Page 1
 0002.asm
 
 
@@ -8,24 +8,28 @@ Turbo Assembler	 Version 4.1	    11/02/26 23:05:33	    Page 1
       3				     .286
       4				     org 100h
       5
-      6	0100  B4 00		     Start:		     mov ah, 00h		     ;
-      7	0102  B0 03					     mov al, 3h			     ;
-      8	0104  CD 10					     int 10h			     ;
-      9	0106  BF B800					     mov di, 0b800h		     ;
-     10	0109  8E C7					     mov es, di			     ;
-     11	010B  B8 0100					     mov ax, 100h		     ;
-     12	010E  BB 0001					     mov bx, 1h			     ;
-     13	0111  F7 E3					     mul bx			     ;
-     14	0113  8B D8					     mov bx, ax			     ;
-     15	0115  83 C3 00					     add bx, 0h			     ;
-     16	0118  26: C6 07	03				     mov byte ptr es:[bx], 03h	     ;
-     17	011C  26: C6 47	01 CE				     mov byte ptr es:[bx+1], 4eh or 80h	     ;
-     18
-     19	0121  B8 4C00					     mov ax, 4c00h		     ;
-     20	0124  CD 21					     int 21h			     ;
-     21
-     22				     end		     Start
-Turbo Assembler	 Version 4.1	    11/02/26 23:05:33	    Page 2
+      6	0100  B4 00		     Start:  mov ah, 00h			     ; third text regime
+      7	0102  B0 03			     mov al, 3h				     ;
+      8	0104  CD 10			     int 10h				     ;
+      9
+     10	0106  BF B800			     mov di, 0b800h			     ;
+     11	0109  8E C7			     mov es, di				     ; es = 0b800h
+     12	010B  33 DB			     xor bx, bx				     ; bx = 0
+     13
+     14	010D			     StartOfCycle:
+     15	010D  81 FB 0140		     cmp bx, 320			     ; while (bx < 180)
+     16	0111  74 0E			     je	EndOfCycle			     ;
+     17
+     18	0113  26: C6 07	03			     mov byte ptr es:[bx], 03h		     ;
+     19	0117  26: C6 47	01 4E			     mov byte ptr es:[bx+1], 4eh	     ;
+     20	011C  83 C3 02				     add bx, 2h				     ;
+     21	011F  EB EC				     jmp StartOfCycle			     ;
+     22	0121			     EndOfCycle:
+     23	0121  B8 4C00			     mov ax, 4c00h			     ;
+     24	0124  CD 21			     int 21h				     ;
+     25
+     26				     end     Start
+Turbo Assembler	 Version 4.1	    12/02/26 00:20:28	    Page 2
 Symbol Table
 
 
@@ -33,9 +37,9 @@ Symbol Table
 
 Symbol Name			  Type	 Value
 
-??DATE				  Text	 "11/02/26"
+??DATE				  Text	 "12/02/26"
 ??FILENAME			  Text	 "0002	  "
-??TIME				  Text	 "23:05:33"
+??TIME				  Text	 "00:20:28"
 ??VERSION			  Number 040A
 @32BIT				  Text	 0
 @CODE				  Text	 DGROUP
@@ -49,7 +53,9 @@ Symbol Name			  Type	 Value
 @MODEL				  Text	 1
 @STACK				  Text	 DGROUP
 @WORDSIZE			  Text	 2
+ENDOFCYCLE			  Near	 DGROUP:0121
 START				  Near	 DGROUP:0100
+STARTOFCYCLE			  Near	 DGROUP:010D
 
 Groups & Segments		  Bit Size Align  Combine Class
 
