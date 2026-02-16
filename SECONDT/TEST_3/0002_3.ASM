@@ -12,9 +12,18 @@ Start:
     call SaveCmdLineString      ; var[0] = strlen(string), var[2] = &string, add terminator
     call SaveStartOfVideoMem    ; es = 0b800h
     call CountAddOfStartCell    ; var[4] = address of start cell in video memory for string
+
+    push [var + 4]
+    push [var]
     call PrintBackground        ; print background in video memory
+                                ; т. к. PASCAL, то стек очищает вызываемая
+
     call PrintFrame             ; print frame
+
+    push [var + 2]
+    push [var + 4]
     call PrintString            ; print string from command line
+    add sp, 4                   ; т. к. CDECL, то стек очищает вызывающая
 
 	mov ax, 4c00h
 	int 21h			; end
@@ -55,26 +64,23 @@ CountAddOfStartCell:
 
     ret
 
-PrintBackground:
-    mov di, [var+4]
-    ; mov byte ptr es:[di], 03h
-	; mov byte ptr es:[di+1], 4eh
+PrintBackground:        ; функция PASCAL
+    push bp
+    mov bp, sp      ; пролог функции
+
+    mov di, [bp+6]
     sub di, 6       ; на три знакоместа назад от [var+4]
-    ; mov byte ptr es:[di], 03h
-	; mov byte ptr es:[di+1], 4eh
     sub di, 160     ; на строку вверх
 
-    ; mov byte ptr es:[di], 03h
-	; mov byte ptr es:[di+1], 4eh
     xor bx, bx
 
     mov ax, 2020h          ; цветовой атрибут и символ фона
-    mov cx, [var]
+    mov cx, [bp+4]
     add cx, 6h
 
     @@do_while:
         rep stosw
-        mov cx, [var]
+        mov cx, [bp+4]
         add cx, 6h
         sub di, cx
         sub di, cx
@@ -87,7 +93,9 @@ PrintBackground:
     xor cx, cx
     xor di, di
 
-    ret
+    mov sp, bp      ; эпилог функции
+    pop bp
+    ret 4
 
 PrintFrame:
     mov di, [var+4]
@@ -140,9 +148,13 @@ PrintFrame:
 
     ret
 
-PrintString:
-    mov di, [var + 4]
-    mov si, [var + 2]
+PrintString:            ; функция CDECL
+    push bp
+    mov bp, sp      ; пролог функции
+
+    mov di, [bp + 4]
+    mov si, [bp + 6]
+
     inc si
 
     mov bx, 1h
@@ -155,6 +167,8 @@ PrintString:
         cmp bx, [var]
         jne @@do_while
 
+    mov sp, bp      ; эпилог функции
+    pop bp
     ret
 
 end	Start
