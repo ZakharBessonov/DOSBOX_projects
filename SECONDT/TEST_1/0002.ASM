@@ -12,9 +12,9 @@ Start: 	mov ah, 00h				; third text regime
 	xor bx, bx				; bx = 0
 
 StartOfCycle:
-	cmp bx, 320				; while (bx < 180)
+	cmp bx, 320				; while (bx < 320)
 	je EndOfCycle				;
-	
+
 		mov byte ptr es:[bx], 03h       	;
 		mov byte ptr es:[bx+1], 4eh		;
 		add bx, 2h				;
@@ -23,6 +23,5 @@ EndOfCycle:
 	mov ax, 4c00h				;
 	int 21h					;
 
-end	Start 
-	
- 
+end	Start
+

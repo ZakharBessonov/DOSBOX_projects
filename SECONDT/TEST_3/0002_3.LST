@@ -1,0 +1,458 @@
+Turbo Assembler	 Version 4.1	    19/02/26 15:28:25	    Page 1
+0002_3.asm
+
+
+
+      1	0000			     .model tiny
+      2	0000			     .code
+      3				     .286
+      4
+      5				     org 100h
+      6				     locals @@
+      7
+      8	0100			     Start:
+      9	0100  FC			 cld
+     10	0101  14*(0000)			 var dw	20 dup(0)	     ; 40 bytes
+     11
+     12	0129  BB 0101r			 lea bx, [var]
+     13	012C  B8 0003			 mov ax, 3h
+     14	012F  E8 0132			 call GetNumbers	     ; entering	color attributes
+     15
+     16	0132  E8 0042			 call SaveCmdLineString	     ;
+     17	0135  89 16 0105r		 mov [var+4], dx	     ; var[4] =	strlen(string)
+     18	0139  89 1E 0107r		 mov [var+6], bx	     ; var[6] =	&string, add terminator
+     19
+     20	013D  E8 004C			 call SaveStartOfVideoMem    ; es = 0b800h
+     21
+     22	0140  A1 0105r			 mov ax, [var+4]	     ;
+     23	0143  E8 004C			 call CountAddOfStartCell    ;
+     24	0146  89 1E 0109r		 mov [var+8], bx	     ; var[8] =	address	of start cell in video memory for string
+     25
+     26	014A  FF 36 0109r		 push [var+8]		     ;
+     27	014E  FF 36 0105r		 push [var+4]		     ;
+     28	0152  E8 0049			 call PrintBackground	     ; print background	in video memory
+     29								     ; т. к. PASCAL, то стек очищает		    +
+     30				     вызываемая
+     31
+     32	0155  8B 3E 0109r		 mov di, [var+8]	     ;
+     33	0159  8B 0E 0105r		 mov cx, [var+4]	     ;
+     34	015D  E8 0077			 call PrintFrame	     ; print frame
+     35
+     36	0160  FF 36 0105r		 push [var+4]		     ;
+     37	0164  FF 36 0107r		 push [var+6]		     ;
+     38	0168  FF 36 0109r		 push [var+8]		     ;
+     39	016C  E8 00D4			 call PrintString	     ; print string from command line
+     40	016F  83 C4 06			 add sp, 6		     ; т. к. CDECL, то стек очищает		    +
+     41				     вызывающая
+     42
+     43	0172  B8 4C00			     mov ax, 4c00h
+     44	0175  CD 21			     int 21h		     ; end
+     45
+     46				     ;-------------------------------------------------------------------------------------
+     47				     ; SaveCmdLineString - register function
+     48				     ; Expects:	None
+     49				     ; Returns:	DX - length of string from command line
+     50				     ;		BX - address of	the beginning of string	from command line in memory DS:[BX]
+     51				     ; Info:	Put length of string from command line to DX and address of the	beginning of
+     52				     ;		string from command line in memory to BX. Besides, add '#' in the end of string
+     53				     ;		from command line
+     54				     ; Damage:	No damage
+     55				     ;-------------------------------------------------------------------------------------
+     56	0177			     SaveCmdLineString:
+     57	0177  BB 0080			 mov bx, 0080h
+Turbo Assembler	 Version 4.1	    19/02/26 15:28:25	    Page 2
+0002_3.asm
+
+
+
+     58	017A  8A 17			     mov dl, [bx]	     ;
+     59	017C  80 EA 09			 sub dl, 9	     ; dl = strlen(string)
+     60	017F  32 F6			 xor dh, dh	     ; dx = strlen(string)
+     61	0181  83 C3 0A			     add bx, 10		 ; bx =	&string
+     62
+     63	0184  03 DA			     add bx, dx
+     64
+     65	0186  C6 07 23			     mov byte ptr [bx],	'#'	     ; add terminator
+     66	0189  2B DA			 sub bx, dx
+     67
+     68	018B  C3			 ret
+     69
+     70
+     71				     ;-------------------------------------------------------------------------------------
+     72				     ; SaveStartOfVideoMem - register function
+     73				     ; Expects:	None
+     74				     ; Returns:	ES - address of	the beginning of video memory (0b800h)
+     75				     ; Info:	Put address of the beginning of	video memory to	ES
+     76				     ; Damage:	DI = 0b800h
+     77				     ;-------------------------------------------------------------------------------------
+     78	018C			     SaveStartOfVideoMem:
+     79	018C  BF B800			 mov di, 0b800h
+     80	018F  8E C7			     mov es, di				     ; es = 0b800h
+     81
+     82	0191  C3			 ret
+     83
+     84
+     85				     ;-------------------------------------------------------------------------------------
+     86				     ; CountAddOfStartCell - register function
+     87				     ; Expects:	AX - length of string from command line
+     88				     ; Returns:	BX - address of	start cell in video memory for printing	string ES:[BX]
+     89				     ; Info:	Put address of start cell in video memory (relative to ES) for printing
+     90				     ;		string to BX
+     91				     ; Damage:	No damage
+     92				     ;-------------------------------------------------------------------------------------
+     93	0192			     CountAddOfStartCell:
+     94	      =0870			 START_SHIFT equ 13*80*2+80
+     95					 ; mov byte ptr	es:[START_SHIFT], 03h
+     96					     ; mov byte	ptr es:[START_SHIFT+1],	4eh
+     97	0192  33 DB			 xor bx, bx
+     98	0194  BB 0870			 mov bx, START_SHIFT
+     99	0197  2B D8			 sub bx, ax
+    100	0199  D1 EB			 shr bx, 1
+    101	019B  D1 E3			 shl bx, 1
+    102
+    103	019D  C3			 ret
+    104
+    105
+    106				     ;-------------------------------------------------------------------------------------
+    107				     ; PrintBackground - stack function	(PASCAL)
+    108				     ; Expects:	1st arg	- address of start cell	in video memory	for printing string ES:[BX]
+    109				     ;		2nd arg	- length of string
+    110				     ; Returns:	None
+    111				     ; Info:	Print background in video memory relative to address from 1st arg
+    112				     ; Damage:	DI, BX,	AX, CX,	DH
+    113				     ;-------------------------------------------------------------------------------------
+    114	019E			     PrintBackground:
+Turbo Assembler	 Version 4.1	    19/02/26 15:28:25	    Page 3
+0002_3.asm
+
+
+
+    115	019E  55			 push bp		;
+    116	019F  8B EC			 mov bp, sp		; пролог функции
+    117
+    118	01A1  8B 7E 06			 mov di, [bp+6]		; di = [bp+6] =	1st arg
+    119	01A4  83 EF 06			 sub di, 6		; на три знакоместа назад от start cell
+    120	01A7  81 EF 00A0		 sub di, 160		; на строку вверх
+    121
+    122	01AB  33 DB			 xor bx, bx
+    123
+    124	01AD  8A 36 0101r		 mov dh, byte ptr [var]
+    125	01B1  B0 20			 mov al, 20h
+    126	01B3  8A E6			 mov ah, dh		; цветовой атрибут и символ фона
+    127	01B5  8B 4E 04			 mov cx, [bp+4]		; cx = [bp+4] =	2nd arg
+    128	01B8  83 C1 06			 add cx, 6h
+    129
+    130	01BB				 @@do_while:
+    131	01BB  F3> AB			     rep stosw
+    132	01BD  8B 4E 04			     mov cx, [bp+4]
+    133	01C0  83 C1 06			     add cx, 6h
+    134	01C3  2B F9			     sub di, cx		; переход на следующую строчку
+    135	01C5  2B F9			     sub di, cx		;
+    136	01C7  81 C7 00A0		     add di, 160	;
+    137	01CB  43			     inc bx
+    138	01CC  83 FB 03			     cmp bx, 03h
+    139	01CF  75 EA			     jne @@do_while
+    140
+    141	01D1  8B E5			 mov sp, bp		; эпилог функции
+    142	01D3  5D			 pop bp			;
+    143	01D4  C2 0004			 ret 4			; очистка стека вызываемой функцией
+    144
+    145
+    146				     ;-------------------------------------------------------------------------------------
+    147				     ; PrintFrame - register function
+    148				     ; Expects:	ES - address of	the beginning of video memory (0b800h)
+    149				     ;		DI - address of	start cell in video memory for printing	string ES:[DI]
+    150				     ;		CX - length of string from command line
+    151				     ; Returns:	None
+    152				     ; Info:	Print frame for	string
+    153				     ; Damage:	DX, AX,	BX, SI
+    154				     ;-------------------------------------------------------------------------------------
+    155	01D7			     PrintFrame:
+    156	01D7  8B F1			 mov si, cx
+    157	01D9  83 EF 04			 sub di, 4	 ; на	два знакоместа назад от es:[di]
+    158	01DC  81 EF 00A0		 sub di, 160	 ; на	строку вверх
+    159
+    160	01E0  33 D2			 xor dx, dx
+    161	01E2  26: C6 05	C9		 mov byte ptr es:[di], 0c9h
+    162	01E6  8A 3E 0102r		 mov bh, byte ptr [var+1]
+    163	01EA  26: 88 7D	01		     mov byte ptr es:[di+1], bh
+    164
+    165	01EE  83 C7 02			 add di, 2h
+    166
+    167	01F1  B0 CD			 mov al, 0cdh	       ; цветовой атрибут и символ рамки dx
+    168	01F3  8A E7			 mov ah, bh
+    169	01F5  83 C1 02			 add cx, 2h
+    170
+    171	01F8  F3> AB			 rep stosw	     ; верхняя рамка
+Turbo Assembler	 Version 4.1	    19/02/26 15:28:25	    Page 4
+0002_3.asm
+
+
+
+    172
+    173	01FA  26: C6 05	BB		 mov byte ptr es:[di], 0bbh
+    174	01FE  26: 88 7D	01		     mov byte ptr es:[di+1], bh
+    175	0202  81 C7 00A0		 add di, 160
+    176
+    177	0206				 @@do_while1:		     ; боковая правая рамка
+    178	0206  26: C6 05	BA		     mov byte ptr es:[di], 0bah
+    179	020A  26: 88 7D	01		     mov byte ptr es:[di+1], bh
+    180	020E  81 C7 00A0		     add di, 160
+    181	0212  42			     inc dx
+    182	0213  83 FA 01			     cmp dx, 01h
+    183	0216  75 EE			     jne @@do_while1
+    184
+    185	0218  33 D2			 xor dx, dx
+    186	021A  26: C6 05	BC		 mov byte ptr es:[di], 0bch
+    187	021E  26: 88 7D	01		     mov byte ptr es:[di+1], bh
+    188
+    189	0222  83 EF 02			 sub di, 2h
+    190
+    191	0225  FD			 std
+    192	0226  8B CE			 mov cx, si
+    193	0228  83 C1 02			 add cx, 2h
+    194	022B  F3> AB			 rep stosw	     ; нижняя рамка
+    195
+    196	022D  26: C6 05	C8		 mov byte ptr es:[di], 0c8h
+    197	0231  26: 88 7D	01		     mov byte ptr es:[di+1], bh
+    198
+    199	0235  81 EF 00A0		 sub di, 160
+    200
+    201	0239  26: C6 05	BA		 mov byte ptr es:[di], 0bah
+    202	023D  26: 88 7D	01		     mov byte ptr es:[di+1], bh
+    203
+    204	0241  FC			 cld
+    205
+    206	0242  C3			 ret
+    207
+    208
+    209				     ;-------------------------------------------------------------------------------------
+    210				     ; PrintString - stack function (CDECL)
+    211				     ; Expects:	1st arg	- address of start cell	in video memory	for printing string
+    212				     ;		2nd arg	- address of the beginning of string from command line in memory
+    213				     ;		3rd arg	- length of string from	command	line
+    214				     ; Returns:	None
+    215				     ; Info:	Print string in	video memory starting to address from 1st arg
+    216				     ; Damage:	DI, SI,	BX, CX,	AX, DH
+    217				     ;-------------------------------------------------------------------------------------
+    218	0243			     PrintString:
+    219	0243  55			 push bp
+    220	0244  8B EC			 mov bp, sp		 ; пролог	функции
+    221
+    222	0246  8B 7E 04			 mov di, [bp + 4]	 ; di =	[bp + 4] = 1st arg
+    223	0249  8B 76 06			 mov si, [bp + 6]	 ; si =	[bp + 6] = 2st arg
+    224	024C  8B 5E 08			 mov bx, [bp + 8]	 ; bx =	[bp + 8] = 3rd arg
+    225
+    226	024F  46			 inc si			 ; to skip space
+    227
+    228	0250  B9 0001			 mov cx, 1h
+Turbo Assembler	 Version 4.1	    19/02/26 15:28:25	    Page 5
+0002_3.asm
+
+
+
+    229	0253  8A 36 0103r		 mov dh, byte ptr [var+2]
+    230	0257  8A E6			 mov ah, dh
+    231
+    232	0259				 @@do_while:
+    233	0259  AC			     lodsb	 ; al =	[ds:si]
+    234	025A  AB			     stosw	 ; memory[es:di] = ax
+    235	025B  41			     inc cx
+    236	025C  3B CB			     cmp cx, bx
+    237	025E  75 F9			     jne @@do_while
+    238
+    239	0260  8B E5			 mov sp, bp	 ; эпилог	функции
+    240	0262  5D			 pop bp
+    241	0263  C3			 ret
+    242
+    243
+    244
+    245				     ;-------------------------------------------------------------------------------------
+    246				     ; GetNumbers - register function
+    247				     ; Expects:	BX - the memory	address	where the numbers will be placed
+    248				     ;		AX - the count of numbers
+    249				     ; Returns:	CH - error code	(0h if no error, 1h if there is	some error)
+    250				     ;		DS:[BX]	= number 1
+    251				     ;		DS:[BX+1] = number 2
+    252				     ;		DS:[BX+2] = number 3 and so on
+    253				     ; Info:	Reads the number of hexadecimal	numbers	specified in AX	from the command
+    254				     ;		line and places	them at	the address specified in BX (the first number is
+    255				     ;		placed at DS:[BX], the second at DS:[BX+1], and	so on).
+    256				     ; Damage:	DX, SI
+    257				     ;-------------------------------------------------------------------------------------
+    258	0264			     GetNumbers:
+    259	0264  3D 0000			 cmp ax, 0h
+    260	0267  74 11			 je @@_exit_no_error
+    261
+    262	0269  33 C9			 xor cx, cx
+    263	026B  33 D2			 xor dx, dx
+    264
+    265	026D				 @@do_while:
+    266	026D  E8 0010			     call GetNumber
+    267	0270  80 FD 00			     cmp ch, 0h
+    268	0273  75 08			     jne @@exit_with_error
+    269	0275  42			     inc dx
+    270	0276  3B D0			     cmp dx, ax
+    271	0278  75 F3			     jne @@do_while
+    272
+    273
+    274	027A				 @@_exit_no_error:
+    275	027A  B5 00			 mov ch, 0h
+    276	027C  C3			 ret
+    277
+    278	027D				 @@exit_with_error:
+    279	027D  B5 01			 mov ch, 1h
+    280	027F  C3			 ret
+    281
+    282
+    283
+    284				     ;-------------------------------------------------------------------------------------
+    285				     ; GetNumber - register function
+Turbo Assembler	 Version 4.1	    19/02/26 15:28:25	    Page 6
+0002_3.asm
+
+
+
+    286				     ; Expects:	BX - the memory	address	where the numbers will be placed
+    287				     ;		DX - the number	of the number currently	being read
+    288				     ; Returns:	CH - error code	(0h if no error, 1h if there is	some error)
+    289				     ; Info:	Reads the hexadecimal number from the command line (with help of value in DX)
+    290				     ;		and places them	at the address specified in DS:[BX+DX].
+    291				     ; Damage:	SI
+    292				     ;-------------------------------------------------------------------------------------
+    293	0280			     GetNumber:
+    294					 ; mov si, 0081h + dx *	3 + 1
+    295
+    296	0280  8B F2			 mov si, dx
+    297	0282  D1 E6			 shl si, 1
+    298	0284  03 F2			 add si, dx
+    299	0286  81 C6 0081		 add si, 0081h
+    300	028A  46			 inc si
+    301
+    302	028B  80 3C 30			 cmp byte ptr [si], '0'		 ; process first char
+    303	028E  72 5F			 jb @@exit_with_error
+    304	0290  80 3C 39			 cmp byte ptr [si], '9'
+    305	0293  76 0C			 jbe @@process_first_digit
+    306
+    307	0295  80 3C 41			 cmp byte ptr [si], 'A'
+    308	0298  72 55			 jb @@exit_with_error
+    309	029A  80 3C 46			 cmp byte ptr [si], 'F'
+    310	029D  76 0A			 jbe @@process_first_letter
+    311	029F  73 4E			 jae @@exit_with_error
+    312
+    313	02A1				 @@process_first_digit:
+    314	02A1  8A 0C			 mov cl, byte ptr [si]
+    315	02A3  80 E9 30			 sub cl, '0'
+    316
+    317	02A6  EB 09 90			 jmp @@common_part
+    318
+    319	02A9				 @@process_first_letter:
+    320	02A9  8A 0C			 mov cl, byte ptr [si]
+    321	02AB  80 E9 41			 sub cl, 'A'
+    322	02AE  80 C1 0A			 add cl, 10
+    323
+    324	02B1				 @@common_part:
+    325
+    326	02B1  C0 E1 04			 shl cl, 4
+    327	02B4  03 DA			 add bx, dx
+    328	02B6  88 0F			 mov byte ptr [bx], cl
+    329	02B8  2B DA			 sub bx, dx
+    330
+    331	02BA  80 7C 01 30		 cmp byte ptr [si+1], '0'	 ; process second char
+    332	02BE  72 2F			 jb @@exit_with_error
+    333	02C0  80 7C 01 39		 cmp byte ptr [si+1], '9'
+    334	02C4  76 0E			 jbe @@process_second_digit
+    335
+    336	02C6  80 7C 01 41		 cmp byte ptr [si+1], 'A'
+    337	02CA  72 23			 jb @@exit_with_error
+    338	02CC  80 7C 01 46		 cmp byte ptr [si+1], 'F'
+    339	02D0  76 0B			 jbe @@process_second_letter
+    340	02D2  73 1B			 jae @@exit_with_error
+    341
+    342	02D4				 @@process_second_digit:
+Turbo Assembler	 Version 4.1	    19/02/26 15:28:25	    Page 7
+0002_3.asm
+
+
+
+    343	02D4  02 4C 01			 add cl, byte ptr [si+1]
+    344	02D7  80 E9 30			 sub cl, '0'
+    345
+    346	02DA  EB 0A 90			 jmp @@common_part2
+    347
+    348	02DD				 @@process_second_letter:
+    349	02DD  02 4C 01			 add cl, byte ptr [si+1]
+    350	02E0  80 E9 41			 sub cl, 'A'
+    351	02E3  80 C1 0A			 add cl, 10
+    352
+    353	02E6				 @@common_part2:
+    354
+    355	02E6  03 DA			 add bx, dx
+    356	02E8  88 0F			 mov byte ptr [bx], cl
+    357	02EA  2B DA			 sub bx, dx
+    358
+    359	02EC				 @@exit_no_error:
+    360	02EC  B5 00			 mov ch, 0h
+    361	02EE  C3			 ret
+    362
+    363	02EF				 @@exit_with_error:
+    364	02EF  B5 01			 mov ch, 1h
+    365	02F1  C3			 ret
+    366
+    367				     end     Start
+Turbo Assembler	 Version 4.1	    19/02/26 15:28:25	    Page 8
+Symbol Table
+
+
+
+
+Symbol Name			  Type	 Value
+
+??DATE				  Text	 "19/02/26"
+??FILENAME			  Text	 "0002_3  "
+??TIME				  Text	 "15:28:25"
+??VERSION			  Number 040A
+@32BIT				  Text	 0
+@@COMMON_PART			  Near	 DGROUP:02B1
+@@COMMON_PART2			  Near	 DGROUP:02E6
+@@DO_WHILE			  Near	 DGROUP:01BB
+@@DO_WHILE			  Near	 DGROUP:0259
+@@DO_WHILE			  Near	 DGROUP:026D
+@@DO_WHILE1			  Near	 DGROUP:0206
+@@EXIT_NO_ERROR			  Near	 DGROUP:02EC
+@@EXIT_WITH_ERROR		  Near	 DGROUP:027D
+@@EXIT_WITH_ERROR		  Near	 DGROUP:02EF
+@@PROCESS_FIRST_DIGIT		  Near	 DGROUP:02A1
+@@PROCESS_FIRST_LETTER		  Near	 DGROUP:02A9
+@@PROCESS_SECOND_DIGIT		  Near	 DGROUP:02D4
+@@PROCESS_SECOND_LETTER		  Near	 DGROUP:02DD
+@@_EXIT_NO_ERROR		  Near	 DGROUP:027A
+@CODE				  Text	 DGROUP
+@CODESIZE			  Text	 0
+@CPU				  Text	 0707H
+@CURSEG				  Text	 _TEXT
+@DATA				  Text	 DGROUP
+@DATASIZE			  Text	 0
+@FILENAME			  Text	 0002_3
+@INTERFACE			  Text	 000H
+@MODEL				  Text	 1
+@STACK				  Text	 DGROUP
+@WORDSIZE			  Text	 2
+COUNTADDOFSTARTCELL		  Near	 DGROUP:0192
+GETNUMBER			  Near	 DGROUP:0280
+GETNUMBERS			  Near	 DGROUP:0264
+PRINTBACKGROUND			  Near	 DGROUP:019E
+PRINTFRAME			  Near	 DGROUP:01D7
+PRINTSTRING			  Near	 DGROUP:0243
+SAVECMDLINESTRING		  Near	 DGROUP:0177
+SAVESTARTOFVIDEOMEM		  Near	 DGROUP:018C
+START				  Near	 DGROUP:0100
+START_SHIFT			  Number 0870
+VAR				  Word	 DGROUP:0101
+
+Groups & Segments		  Bit Size Align  Combine Class
+
+DGROUP				  Group
+  _DATA				  16  0000 Word	  Public  DATA
+  _TEXT				  16  02F2 Word	  Public  CODE
+

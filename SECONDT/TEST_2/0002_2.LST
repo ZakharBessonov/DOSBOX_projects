@@ -1,0 +1,61 @@
+Turbo Assembler	 Version 4.1	    12/02/26 13:29:26	    Page 1
+0002_2.asm
+
+
+
+      1	0000			     .model tiny
+      2	0000			     .code
+      3				     .286
+      4
+      5				     org 100h
+      6
+      7	0100  BE 0080		     Start:  mov si, 80h	     ; cl = strlen(string)
+      8	0103  8A 0C			     mov cl, [si]	     ; si = &string
+      9	0105  46			     inc si
+     10
+     11	0106  32 ED			     xor ch, ch
+     12	0108  8B F9			     mov di, cx
+     13	010A  03 FE			     add di, si
+     14
+     15	010C  C6 05 24			     mov byte ptr [di],	'$'
+     16
+     17	010F  B4 09			     mov ah, 09h	     ; print string from command line
+     18	0111  8B D6			     mov dx, si
+     19	0113  CD 21			     int 21h
+     20
+     21	0115  B8 4C00			     mov ax, 4c00h
+     22	0118  CD 21			     int 21h		     ; end
+     23
+     24				     end     Start
+Turbo Assembler	 Version 4.1	    12/02/26 13:29:26	    Page 2
+Symbol Table
+
+
+
+
+Symbol Name			  Type	 Value
+
+??DATE				  Text	 "12/02/26"
+??FILENAME			  Text	 "0002_2  "
+??TIME				  Text	 "13:29:26"
+??VERSION			  Number 040A
+@32BIT				  Text	 0
+@CODE				  Text	 DGROUP
+@CODESIZE			  Text	 0
+@CPU				  Text	 0707H
+@CURSEG				  Text	 _TEXT
+@DATA				  Text	 DGROUP
+@DATASIZE			  Text	 0
+@FILENAME			  Text	 0002_2
+@INTERFACE			  Text	 000H
+@MODEL				  Text	 1
+@STACK				  Text	 DGROUP
+@WORDSIZE			  Text	 2
+START				  Near	 DGROUP:0100
+
+Groups & Segments		  Bit Size Align  Combine Class
+
+DGROUP				  Group
+  _DATA				  16  0000 Word	  Public  DATA
+  _TEXT				  16  011A Word	  Public  CODE
+
