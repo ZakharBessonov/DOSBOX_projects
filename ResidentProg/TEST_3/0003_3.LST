@@ -1,0 +1,146 @@
+Turbo Assembler	 Version 4.1	    26/02/26 23:32:52	    Page 1
+0003_3.asm
+
+
+
+      1				     .286
+      2	0000			     .model tiny
+      3	0000			     .code
+      4				     org 100h
+      5
+      6	      =000C		     POP_KEY	 equ 0ch		     ; прерывание будет			    +
+      7				     срабатывать при нажатии - или _
+      8	      =0870		     START_SHIFT equ 13*80*2+80
+      9
+     10	0100			     Start:
+     11	0100  B8 3509				 mov ax, 3509h		 ; 35-ая функция 21-ого прерывания    +
+     12				     берёт	из таблицы
+     13									 ; прерываний	адрес старого	    +
+     14				     обработчика, номер	которого
+     15									 ; мы	положили в AL,	и кладёт		    +
+     16				     сегментную часть адреса в es,
+     17									 ; а смещение в bx
+     18	0103  CD 21				 int 21h
+     19	0105  8C 06 015Dr			 mov SegOld09, es
+     20	0109  89 1E 015Br			 mov OfsOld09, bx
+     21
+     22	010D  BA 0121r				 mov dx, offset	MyOwn09	 ; dx =	смещение MyOwn09
+     23	0110  B8 2509				 mov ax, 2509h		 ; 25-aя функция 21-ого прерывания	    +
+     24				     устанавливает	в таблицу
+     25									 ; прерываний	на месте	функции,	    +
+     26				     которую мы указываем в AL,
+     27									 ; смещение, указанное	в dx
+     28	0113  CD 21				 int 21h
+     29
+     30						 ; Теперь	нужно сделать программу резидентной
+     31
+     32	0115  B8 3100				 mov ax, 3100h		 ; для этого есть 31-ая функция	    +
+     33				     21-ого прерывания
+     34	0118  BA 015Fr				 mov dx, offset	EndOfInt ; dx =	смещение метки EndOfInt,		    +
+     35				     соответствующее концу
+     36									 ; программы
+     37
+     38	011B  C1 EA 04				 shr dx, 4		 ; 31-ая функция сохраняет память   +
+     39				     16-байтными параграфами.
+     40									 ; Поэтому мы указываем ей		    +
+     41				     смещение EndOfInt,	делённое на 16
+     42	011E  42				 inc dx			 ; Деление должно быть	с		    +
+     43				     округлением в большую сторону,
+     44									 ; чтобы наша программа не была	    +
+     45				     "обрезана"
+     46	011F  CD 21				 int 21h
+     47
+     48	0121			     MyOwn09	 proc
+     49	0121  50 53 06 56			 push ax bx es si	   ; сохраняем	регистры, которые    +
+     50				     будут	нами использованы
+     51
+     52	0125  E4 60				 in al,	60h		 ; al =	сканкод нажатой клавиши
+     53	0127  3C 0C				 cmp al, POP_KEY	 ; Сравниваем	нажатую клавишу с    +
+     54				     горячей
+     55	0129  75 2B				 jne OldInterrupt	 ; Если не наша клавиша, то		    +
+     56				     переходим	в дефолтный обработчик
+     57	012B  74 00				 je  NewInterrupt	 ; Если наша клавиша, то переходим+
+Turbo Assembler	 Version 4.1	    26/02/26 23:32:52	    Page 2
+0003_3.asm
+
+
+
+     58				     в	наш обработчик
+     59
+     60	012D					 NewInterrupt:
+     61
+     62	012D  B8 B800				 mov ax, 0b800h
+     63	0130  8E C0				 mov es, ax
+     64
+     65	0132  BB 0870				 mov bx, START_SHIFT
+     66	0135  8B F4				 mov si, sp
+     67	0137  36: 8A 64	04			 mov ah, byte ptr ss:[si+4]
+     68	013B  26: 88 27				 mov byte ptr es:[bx], ah
+     69	013E  26: C6 47	01 20			 mov byte ptr es:[bx+1], 20h
+     70
+     71	0143  E4 61				 in al,	61h		 ;
+     72	0145  0C 80				 or al,	80h		 ;
+     73	0147  E6 61				 out 61h, al		 ;
+     74	0149  24 7F				 and al, not 80h	 ;
+     75	014B  E6 61				 out 61h, al		 ; Стандартная операция "мигания  +
+     76				     битом", сигнализирующая о том,
+     77									 ; что прерывание приняло		    +
+     78				     сканкод, и	можно готовить следующий
+     79
+     80	014D  B0 20				 mov al, 20h		 ;
+     81	014F  E6 20				 out 20h, al		 ; Сигнал	о том, что обработка IRQ1   +
+     82				     завершен
+     83	0151  5E 07 5B 58			 pop si	es bx ax	    ; возвращаем регистры обратно
+     84	0155  CF				 iret
+     85
+     86	0156					 OldInterrupt:
+     87	0156  5E 07 5B 58			 pop si	es bx ax	   ; возвращаем регистры обратно
+     88	015A  EA				 db 0eah
+     89	015B  0000		     OfsOld09	 dw 0
+     90	015D  0000		     SegOld09	 dw 0
+     91
+     92	015F					 endp
+     93
+     94
+     95	015F			     EndOfInt:
+     96				     end	 Start
+Turbo Assembler	 Version 4.1	    26/02/26 23:32:52	    Page 3
+Symbol Table
+
+
+
+
+Symbol Name			  Type	 Value
+
+??DATE				  Text	 "26/02/26"
+??FILENAME			  Text	 "0003_3  "
+??TIME				  Text	 "23:32:52"
+??VERSION			  Number 040A
+@32BIT				  Text	 0
+@CODE				  Text	 DGROUP
+@CODESIZE			  Text	 0
+@CPU				  Text	 0707H
+@CURSEG				  Text	 _TEXT
+@DATA				  Text	 DGROUP
+@DATASIZE			  Text	 0
+@FILENAME			  Text	 0003_3
+@INTERFACE			  Text	 000H
+@MODEL				  Text	 1
+@STACK				  Text	 DGROUP
+@WORDSIZE			  Text	 2
+ENDOFINT			  Near	 DGROUP:015F
+MYOWN09				  Near	 DGROUP:0121
+NEWINTERRUPT			  Near	 DGROUP:012D
+OFSOLD09			  Word	 DGROUP:015B
+OLDINTERRUPT			  Near	 DGROUP:0156
+POP_KEY				  Number 000C
+SEGOLD09			  Word	 DGROUP:015D
+START				  Near	 DGROUP:0100
+START_SHIFT			  Number 0870
+
+Groups & Segments		  Bit Size Align  Combine Class
+
+DGROUP				  Group
+  _DATA				  16  0000 Word	  Public  DATA
+  _TEXT				  16  015F Word	  Public  CODE
+

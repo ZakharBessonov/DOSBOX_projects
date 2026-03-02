@@ -1,0 +1,60 @@
+Turbo Assembler	 Version 4.1	    26/02/26 13:48:25	    Page 1
+0003.asm
+
+
+
+      1				     .286
+      2	0000			     .model tiny
+      3	0000			     .code
+      4				     org 100h
+      5
+      6	0100			     Start:
+      7	0100  68 B800			 push 0b800h
+      8	0103  07			 pop es
+      9	0104  BB 0370			 mov bx, (80d*5	+ 40d)*2
+     10	0107  B4 4E			 mov ah, 4eh
+     11
+     12	0109			     Next:
+     13	0109  E4 60			 in al,	60h	     ; читаем сканкод с порта клавиатуры 60h и+
+     14				     помещаем в AL
+     15	010B  26: 89 07			 mov es:[bx], ax
+     16	010E  3C 01			 cmp al, 1
+     17	0110  75 F7			 jne Next
+     18
+     19	0112  B8 4C00			 mov ax, 4c00h
+     20	0115  CD 21			 int 21h
+     21
+     22				     end Start
+Turbo Assembler	 Version 4.1	    26/02/26 13:48:25	    Page 2
+Symbol Table
+
+
+
+
+Symbol Name			  Type	 Value
+
+??DATE				  Text	 "26/02/26"
+??FILENAME			  Text	 "0003	  "
+??TIME				  Text	 "13:48:25"
+??VERSION			  Number 040A
+@32BIT				  Text	 0
+@CODE				  Text	 DGROUP
+@CODESIZE			  Text	 0
+@CPU				  Text	 0707H
+@CURSEG				  Text	 _TEXT
+@DATA				  Text	 DGROUP
+@DATASIZE			  Text	 0
+@FILENAME			  Text	 0003
+@INTERFACE			  Text	 000H
+@MODEL				  Text	 1
+@STACK				  Text	 DGROUP
+@WORDSIZE			  Text	 2
+NEXT				  Near	 DGROUP:0109
+START				  Near	 DGROUP:0100
+
+Groups & Segments		  Bit Size Align  Combine Class
+
+DGROUP				  Group
+  _DATA				  16  0000 Word	  Public  DATA
+  _TEXT				  16  0117 Word	  Public  CODE
+

@@ -1,0 +1,95 @@
+Turbo Assembler	 Version 4.1	    26/02/26 13:12:38	    Page 1
+0003_2.asm
+
+
+
+      1				     .286
+      2	0000			     .model tiny
+      3	0000			     .code
+      4				     org 100h
+      5
+      6	0100			     Start:
+      7	0100  CD 09			 int 09h
+      8
+      9	0102  6A 00			 push 0
+     10	0104  07			 pop es
+     11
+     12	0105  BB 0024			 mov bx, 4*09h
+     13	0108  FA			 cli
+     14	0109  26: C7 07	0128r		 mov es:[bx], offset New09
+     15
+     16	010E  8C C8			 mov ax, cs
+     17	0110  26: 89 47	02		 mov es:[bx+2],	ax
+     18	0114  FB			 sti
+     19
+     20	0115  CD 09			 int 09h
+     21
+     22	0117  9C			 pushf
+     23	0118  0E			 push cs
+     24	0119  E8 000C			 call New09
+     25
+     26	011C  B8 3100			 mov ax, 3100h
+     27	011F  BA 014Br			 mov dx, offset	EOPPP
+     28	0122  C1 EA 04			 shr dx, 4
+     29	0125  42			 inc dx
+     30	0126  CD 21			 int 21h
+     31
+     32	0128			     New09   proc
+     33	0128  50 53 06			     push ax bx	es
+     34	012B  68 B800			     push 0b800h
+     35	012E  07			     pop es
+     36	012F  BB 0370			     mov bx, (80d*5+40d)*2
+     37	0132  B4 4E			     mov ah, 4eh
+     38
+     39	0134  E4 60			     in	al, 60h
+     40	0136  26: 89 07			     mov es:[bx], ax
+     41
+     42	0139  E4 61			     in	al, 61h
+     43	013B  0C 80			     or	al, 80h
+     44	013D  E6 61			     out 61h, al
+     45	013F  24 7F			     and al, not 80h
+     46	0141  E6 61			     out 61h, al
+     47
+     48	0143  B0 20			     mov al, 20h
+     49	0145  E6 20			     out 20h, al
+     50
+     51	0147  07 5B 58			     pop es bx ax
+     52	014A  CF			     iret
+     53	014B				     endp
+     54
+     55	014B			     EOPPP:
+     56				     end     Start
+Turbo Assembler	 Version 4.1	    26/02/26 13:12:38	    Page 2
+Symbol Table
+
+
+
+
+Symbol Name			  Type	 Value
+
+??DATE				  Text	 "26/02/26"
+??FILENAME			  Text	 "0003_2  "
+??TIME				  Text	 "13:12:38"
+??VERSION			  Number 040A
+@32BIT				  Text	 0
+@CODE				  Text	 DGROUP
+@CODESIZE			  Text	 0
+@CPU				  Text	 0707H
+@CURSEG				  Text	 _TEXT
+@DATA				  Text	 DGROUP
+@DATASIZE			  Text	 0
+@FILENAME			  Text	 0003_2
+@INTERFACE			  Text	 000H
+@MODEL				  Text	 1
+@STACK				  Text	 DGROUP
+@WORDSIZE			  Text	 2
+EOPPP				  Near	 DGROUP:014B
+NEW09				  Near	 DGROUP:0128
+START				  Near	 DGROUP:0100
+
+Groups & Segments		  Bit Size Align  Combine Class
+
+DGROUP				  Group
+  _DATA				  16  0000 Word	  Public  DATA
+  _TEXT				  16  014B Word	  Public  CODE
+

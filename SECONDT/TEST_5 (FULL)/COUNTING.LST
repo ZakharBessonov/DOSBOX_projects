@@ -1,0 +1,193 @@
+Turbo Assembler	 Version 4.1	    02/03/26 23:24:33	    Page 1
+counting.asm
+
+
+
+      1	0000			     .model tiny
+      2	0000			     .code
+      3				     locals @@
+      4
+      5				     PUBLIC GetNumbers
+      6				     PUBLIC GetNumber
+      7
+      8				     ;-------------------------------------------------------------------------------------
+      9				     ; GetNumbers - register function
+     10				     ; Expects:	BX - the memory	address	where the numbers will be placed
+     11				     ;		AX - the count of numbers
+     12				     ;		DI - address of	string in memory
+     13				     ; Returns:	CH - error code	(0h if no error, 1h if there is	some error)
+     14				     ;		DS:[BX]	= number 1
+     15				     ;		DS:[BX+1] = number 2
+     16				     ;		DS:[BX+2] = number 3 and so on
+     17				     ; Info:	Reads the number of hexadecimal	numbers	specified in AX	from the command
+     18				     ;		line and places	them at	the address specified in BX (the first number is
+     19				     ;		placed at DS:[BX], the second at DS:[BX+1], and	so on).
+     20				     ; Damage:	DX, SI
+     21				     ;-------------------------------------------------------------------------------------
+     22	0000			     GetNumbers		 proc
+     23	0000  3D 0000					 cmp ax, 0h
+     24	0003  74 11					 je @@_exit_no_error
+     25
+     26	0005  33 C9					 xor cx, cx
+     27	0007  33 D2					 xor dx, dx
+     28
+     29	0009						 @@do_while:
+     30	0009  E8 0010					     call GetNumber
+     31	000C  80 FD 00					     cmp ch, 0h
+     32	000F  75 08					     jne @@exit_with_error
+     33	0011  42					     inc dx
+     34	0012  3B D0					     cmp dx, ax
+     35	0014  75 F3					     jne @@do_while
+     36
+     37
+     38	0016						 @@_exit_no_error:
+     39	0016  B5 00					 mov ch, 0h
+     40	0018  C3					 ret
+     41
+     42	0019						 @@exit_with_error:
+     43	0019  B5 01					 mov ch, 1h
+     44	001B  C3					 ret
+     45	001C						 endp
+     46
+     47
+     48				     ;-------------------------------------------------------------------------------------
+     49				     ; GetNumber - register function
+     50				     ; Expects:	BX - the memory	address	where the numbers will be placed
+     51				     ;		DX - the number	of the number currently	being read
+     52				     ;		DI - address of	string in memory
+     53				     ; Returns:	CH - error code	(0h if no error, 1h if there is	some error)
+     54				     ; Info:	Reads the hexadecimal number from the command line (with help of value in DX)
+     55				     ;		and places them	at the address specified in DS:[BX+DX].
+     56				     ; Damage:	SI
+     57				     ;-------------------------------------------------------------------------------------
+Turbo Assembler	 Version 4.1	    02/03/26 23:24:33	    Page 2
+counting.asm
+
+
+
+     58	001C			     GetNumber		 proc
+     59							 ; mov si, di +	dx * 3 + 1
+     60
+     61	001C  8B F2					 mov si, dx
+     62	001E  D1 E6					 shl si, 1
+     63	0020  03 F2					 add si, dx
+     64	0022  03 F7					 add si, di
+     65	0024  46					 inc si
+     66
+     67	0025  80 3C 30					 cmp byte ptr [si], '0'		 ; process first char
+     68	0028  72 64					 jb @@exit_with_error
+     69	002A  80 3C 39					 cmp byte ptr [si], '9'
+     70	002D  76 0C					 jbe @@process_first_digit
+     71
+     72	002F  80 3C 41					 cmp byte ptr [si], 'A'
+     73	0032  72 5A					 jb @@exit_with_error
+     74	0034  80 3C 46					 cmp byte ptr [si], 'F'
+     75	0037  76 0A					 jbe @@process_first_letter
+     76	0039  73 53					 jae @@exit_with_error
+     77
+     78	003B						 @@process_first_digit:
+     79	003B  8A 0C					 mov cl, byte ptr [si]
+     80	003D  80 E9 30					 sub cl, '0'
+     81
+     82	0040  EB 09 90					 jmp @@common_part
+     83
+     84	0043						 @@process_first_letter:
+     85	0043  8A 0C					 mov cl, byte ptr [si]
+     86	0045  80 E9 41					 sub cl, 'A'
+     87	0048  80 C1 0A					 add cl, 10
+     88
+     89	004B						 @@common_part:
+     90
+     91	004B  D0 E1 D0 E1 D0 E1	D0+			 shl cl, 4
+     92	      E1
+     93	0053  03 DA					 add bx, dx
+     94	0055  88 0F					 mov byte ptr [bx], cl
+     95	0057  2B DA					 sub bx, dx
+     96
+     97	0059  80 7C 01 30				 cmp byte ptr [si+1], '0'	 ; process second char
+     98	005D  72 2F					 jb @@exit_with_error
+     99	005F  80 7C 01 39				 cmp byte ptr [si+1], '9'
+    100	0063  76 0E					 jbe @@process_second_digit
+    101
+    102	0065  80 7C 01 41				 cmp byte ptr [si+1], 'A'
+    103	0069  72 23					 jb @@exit_with_error
+    104	006B  80 7C 01 46				 cmp byte ptr [si+1], 'F'
+    105	006F  76 0B					 jbe @@process_second_letter
+    106	0071  73 1B					 jae @@exit_with_error
+    107
+    108	0073						 @@process_second_digit:
+    109	0073  02 4C 01					 add cl, byte ptr [si+1]
+    110	0076  80 E9 30					 sub cl, '0'
+    111
+    112	0079  EB 0A 90					 jmp @@common_part2
+    113
+    114	007C						 @@process_second_letter:
+Turbo Assembler	 Version 4.1	    02/03/26 23:24:33	    Page 3
+counting.asm
+
+
+
+    115	007C  02 4C 01					 add cl, byte ptr [si+1]
+    116	007F  80 E9 41					 sub cl, 'A'
+    117	0082  80 C1 0A					 add cl, 10
+    118
+    119	0085						 @@common_part2:
+    120
+    121	0085  03 DA					 add bx, dx
+    122	0087  88 0F					 mov byte ptr [bx], cl
+    123	0089  2B DA					 sub bx, dx
+    124
+    125	008B						 @@exit_no_error:
+    126	008B  B5 00					 mov ch, 0h
+    127	008D  C3					 ret
+    128
+    129	008E						 @@exit_with_error:
+    130	008E  B5 01					 mov ch, 1h
+    131	0090  C3					 ret
+    132	0091						 endp
+    133
+    134				     end
+Turbo Assembler	 Version 4.1	    02/03/26 23:24:33	    Page 4
+Symbol Table
+
+
+
+
+Symbol Name			  Type	 Value
+
+??DATE				  Text	 "02/03/26"
+??FILENAME			  Text	 "counting"
+??TIME				  Text	 "23:24:33"
+??VERSION			  Number 040A
+@32BIT				  Text	 0
+@@COMMON_PART			  Near	 DGROUP:004B
+@@COMMON_PART2			  Near	 DGROUP:0085
+@@DO_WHILE			  Near	 DGROUP:0009
+@@EXIT_NO_ERROR			  Near	 DGROUP:008B
+@@EXIT_WITH_ERROR		  Near	 DGROUP:0019
+@@EXIT_WITH_ERROR		  Near	 DGROUP:008E
+@@PROCESS_FIRST_DIGIT		  Near	 DGROUP:003B
+@@PROCESS_FIRST_LETTER		  Near	 DGROUP:0043
+@@PROCESS_SECOND_DIGIT		  Near	 DGROUP:0073
+@@PROCESS_SECOND_LETTER		  Near	 DGROUP:007C
+@@_EXIT_NO_ERROR		  Near	 DGROUP:0016
+@CODE				  Text	 DGROUP
+@CODESIZE			  Text	 0
+@CPU				  Text	 0101H
+@CURSEG				  Text	 _TEXT
+@DATA				  Text	 DGROUP
+@DATASIZE			  Text	 0
+@FILENAME			  Text	 COUNTING
+@INTERFACE			  Text	 000H
+@MODEL				  Text	 1
+@STACK				  Text	 DGROUP
+@WORDSIZE			  Text	 2
+GETNUMBER			  Near	 DGROUP:001C
+GETNUMBERS			  Near	 DGROUP:0000
+
+Groups & Segments		  Bit Size Align  Combine Class
+
+DGROUP				  Group
+  _DATA				  16  0000 Word	  Public  DATA
+  _TEXT				  16  0091 Word	  Public  CODE
+
