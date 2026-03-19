@@ -1,0 +1,82 @@
+Turbo Assembler	 Version 4.1	    05/03/26 23:47:43	    Page 1
+test.asm
+
+
+
+      1				     .286
+      2	0000			     .model tiny
+      3	0000			     .code
+      4				     org 100h
+      5
+      6	0100			     Start:
+      7
+      8	0100			     Again:
+      9	0100  B8 1111			 mov ax, 1111h
+     10	0103  BB 2222			 mov bx, 2222h
+     11	0106  B9 3333			 mov cx, 3333h
+     12	0109  BA 4444			 mov dx, 4444h
+     13	010C  BE 5555			 mov si, 5555h
+     14	010F  BF 6666			 mov di, 6666h
+     15	0112  BD 7777			 mov bp, 7777h
+     16	0115  BC 8888			 mov sp, 8888h
+     17
+     18				     ;	   push	ax
+     19				     ;	   push	bx
+     20				     ;	   push	cx
+     21				     ;	   push	dx
+     22				     ;	   push	si
+     23				     ;	   push	di
+     24				     ;	   push	bp
+     25				     ;
+     26				     ;	   pop bp
+     27				     ;	   pop di
+     28				     ;	   pop si
+     29				     ;	   pop dx
+     30				     ;	   pop cx
+     31				     ;	   pop bx
+     32				     ;	   pop ax
+     33
+     34	0118  FA			 cli
+     35	0119  E4 60			 in al,	60h
+     36	011B  3C 01			 cmp al, 1
+     37	011D  B8 1111			 mov ax, 1111h
+     38	0120  FB			 sti
+     39	0121  75 DD			 jne Again
+     40
+     41	0123  B8 4C00			 mov ax, 4c00h
+     42	0126  CD 21			 int 21h
+     43
+     44				     end Start
+Turbo Assembler	 Version 4.1	    05/03/26 23:47:43	    Page 2
+Symbol Table
+
+
+
+
+Symbol Name			  Type	 Value
+
+??DATE				  Text	 "05/03/26"
+??FILENAME			  Text	 "test	  "
+??TIME				  Text	 "23:47:43"
+??VERSION			  Number 040A
+@32BIT				  Text	 0
+@CODE				  Text	 DGROUP
+@CODESIZE			  Text	 0
+@CPU				  Text	 0707H
+@CURSEG				  Text	 _TEXT
+@DATA				  Text	 DGROUP
+@DATASIZE			  Text	 0
+@FILENAME			  Text	 TEST
+@INTERFACE			  Text	 000H
+@MODEL				  Text	 1
+@STACK				  Text	 DGROUP
+@WORDSIZE			  Text	 2
+AGAIN				  Near	 DGROUP:0100
+START				  Near	 DGROUP:0100
+
+Groups & Segments		  Bit Size Align  Combine Class
+
+DGROUP				  Group
+  _DATA				  16  0000 Word	  Public  DATA
+  _TEXT				  16  0128 Word	  Public  CODE
+

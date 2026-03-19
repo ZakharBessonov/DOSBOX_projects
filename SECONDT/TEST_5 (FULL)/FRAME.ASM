@@ -1,34 +1,30 @@
 .model tiny
-.data
-
-var dw 20 dup(0)
-strs dw 20 dup(0)
-lens dw 20 dup(0)
-
 .code
 .286
 
-org 100h
 locals @@
 
 EXTRN GetNumbers:NEAR
 EXTRN GetNumber: NEAR
+EXTRN var:       WORD
+EXTRN strs:      WORD
+EXTRN lens:      WORD
+PUBLIC DrawFrameWithText
 
-Start:
-                    START_SHIFT          equ 13*80*2+80
+;-------------------------------------------------------------------------------------
+; DrawFrameWithText - register function
+; Expects:  AX - address of the beginning of string in memory DS:[AX]
+;           BX - START_SHIFT in memory relative to es:[0000]
+;           ES - segment address where we draw frame (for example, 0b800h - video memory)
+;           !! Function also requires three arrays for store data - var dw 20 dup(0), strs dw 20 dup(0)
+;           and lens dw 20 dup(0)
+; Returns:  None
+; Info:     Draw frame with text from DS:[AX] in memory, and middle of frame is es:[START_SHIFT].
+; Damage:   DX
+;-------------------------------------------------------------------------------------
+DrawFrameWithText   proc
                     MAX_LENGTH_OF_STRING equ 100
 
-                    mov ax, 0081h
-                    mov bx, START_SHIFT
-                    push 0b800h
-                    pop es
-                    call DrawFrameWithText
-
-	                mov ax, 4c00h
-	                int 21h			; end
-
-
-DrawFrameWithText   proc
                     push bx si di bp         ; save non-volatile
                     push bx ax
                     cld
@@ -344,4 +340,4 @@ PrintText           proc
                     ret
                     endp
 
-end                 Start
+end

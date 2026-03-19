@@ -1,0 +1,350 @@
+Turbo Assembler	 Version 4.1	    05/03/26 23:07:22	    Page 1
+buffer~1.asm
+
+
+
+      1	0000			     .model tiny
+      2	0000			     .code
+      3				     .286
+      4
+      5				     locals @@
+      6
+      7				     EXTRN DrawFrameWithTextInGivenPosition:NEAR
+      8				     EXTRN ItoA:NEAR
+      9				     EXTRN SaveBuffer:WORD
+     10				     EXTRN DrawBuffer:WORD
+     11				     EXTRN TextRegisters: BYTE
+     12				     EXTRN NumRegisters:WORD
+     13
+     14				     PUBLIC MoveRegisterToTextRegister
+     15				     PUBLIC FillOutDrawAndSaveBuffer
+     16				     PUBLIC DrawFrameInVideoMemory
+     17				     PUBLIC DeleteFrameAndFreeBuffers
+     18				     PUBLIC CompareAndUpdatesBuffers
+     19				     PUBLIC SetColorsOfFrame
+     20				     PUBLIC var
+     21				     PUBLIC strs
+     22				     PUBLIC lens
+     23
+     24	0000  0F*(0000)		     var dw 15 dup(0)
+     25	001E  14*(0000)		     strs dw 20	dup(0)
+     26	0046  14*(0000)		     lens dw 20	dup(0)
+     27
+     28	      =0404		     FRAME_SHIFT     equ 6*80*2+68	     ; смещение	ячейки видеопамяти,+
+     29				     в	котором находится
+     30									     ; верхний левый угол рамки
+     31	      =000D		     FRAME_LENGTH    equ 13		     ; длина рамки в	знакоместах
+     32	      =000F		     FRAME_WIDTH     equ 15		     ; ширина рамки в знакоместах
+     33	      =00C3		     FRAME_AREA	     equ 13*15		     ; площадь рамки в знакоместах
+     34
+     35				     ;-------------------------------------------------------------------------------------
+     36				     ; CopyFromEsDiToDsSi - macros for convenience
+     37				     ;-------------------------------------------------------------------------------------
+     38				     CopyFromEsDiToDsSi	     MACRO
+     39							     push ax
+     40							     mov ax, es:[di]
+     41							     mov ds:[si], ax
+     42							     pop ax
+     43							     ENDM
+     44
+     45				     ;-------------------------------------------------------------------------------------
+     46				     ; SetColorsOfFrame	- register function
+     47				     ; Expects:	string TextRegisters db	'...'
+     48				     ; Returns:	None
+     49				     ; Info:	Set colors in string TextRegisters
+     50				     ; Damage:	ES, CX
+     51				     ;-------------------------------------------------------------------------------------
+     52	006E			     SetColorsOfFrame	 proc
+     53	006E  53 56 57					 push bx si di	       ; save non-volatile
+     54	0071  BE 0081					 mov si, 0081h
+     55	0074  BF 0000e					 mov di, offset	TextRegisters
+     56	0077  8C DB					 mov bx, ds
+     57	0079  8E C3					 mov es, bx
+Turbo Assembler	 Version 4.1	    05/03/26 23:07:22	    Page 2
+buffer~1.asm
+
+
+
+     58	007B  B9 0009					 mov cx, 9
+     59	007E  F3> A4					 rep movsb
+     60
+     61	0080  5F 5E 5B					 pop di	si bx
+     62	0083  C3					 ret
+     63	0084						 endp
+     64
+     65
+     66				     ;-------------------------------------------------------------------------------------
+     67				     ; MoveRegisterToTextRegister - register function
+     68				     ; Expects:	There are values of all	registers in NumRegisters
+     69				     ; Returns:	None
+     70				     ; Info:	Fills TextRegisters with values	of all registers from NumRegisters
+     71				     ; Damage:	AX, CX
+     72				     ;-------------------------------------------------------------------------------------
+     73	0084			     MoveRegisterToTextRegister	   proc
+     74	0084  53 56 57					 push bx si di	       ; save non-volatile
+     75	0087  33 F6					 xor si, si
+     76	0089  BF 000F					 mov di, 15		  ; смещение относительно	    +
+     77				     начала TextRegisters
+     78	008C  B9 000D					 mov cx, 13
+     79
+     80	008F						 @@loop_1:
+     81	008F  8B 84 0000e				     mov ax, [NumRegisters+si]
+     82	0093  8D 9D 0000e				     lea bx, [TextRegisters+di]
+     83	0097  51					     push cx
+     84	0098  E8 0000e					     call ItoA
+     85	009B  59					     pop cx
+     86	009C  83 C6 02					     add si, 2
+     87	009F  83 C7 0B					     add di, 11
+     88	00A2  49					     dec cx
+     89	00A3  75 EA					     jnz @@loop_1
+     90
+     91	00A5  5F 5E 5B					 pop di	si bx
+     92	00A8  C3					 ret
+     93	00A9						 endp
+     94
+     95
+     96				     ;-------------------------------------------------------------------------------------
+     97				     ; FillOutDrawAndSaveBuffer	- register function
+     98				     ; Expects:	Three buffers -	SaveBuffer, DrawBuffer (195 * 2	bytes each) and	Registers (special
+     99				     ;		strin-samole for drawing frame)
+    100				     ; Returns:	None
+    101				     ; Info:	Fills SaveBuffer with what was in the video memory before, draw	frame in DrawBuffer
+    102				     ; Damage:	AX, ES,	DX, CX
+    103				     ;-------------------------------------------------------------------------------------
+    104	00A9			     FillOutDrawAndSaveBuffer	 proc
+    105	00A9  53 56 57 55				 push bx si di bp	  ; save non-volatile
+    106	00AD  8C D8					 mov ax, ds
+    107	00AF  8E C0					 mov es, ax
+    108
+    109	00B1  1E					 push ds
+    110	00B2  B8 B800					 mov ax, 0b800h
+    111	00B5  8E D8					 mov ds, ax
+    112
+    113	00B7  BF 0000e					 mov di, offset	SaveBuffer
+    114	00BA  BE 0404					 mov si, FRAME_SHIFT
+Turbo Assembler	 Version 4.1	    05/03/26 23:07:22	    Page 3
+buffer~1.asm
+
+
+
+    115	00BD  B8 000F					 mov ax, FRAME_WIDTH
+    116
+    117	00C0						 @@loop_1:
+    118	00C0  B9 000D					     mov cx, FRAME_LENGTH
+    119	00C3  F3> A5					     rep movsw			 ; [ds:si] -> [es:di]
+    120	00C5  83 EE 1A					     sub si, 2 * FRAME_LENGTH
+    121	00C8  81 C6 00A0				     add si, 160
+    122	00CC  48					     dec ax
+    123	00CD  75 F1					     jnz @@loop_1
+    124
+    125	00CF  1F					 pop ds
+    126
+    127	00D0  B8 0000e					 mov ax, offset	TextRegisters
+    128	00D3  BB 0000e					 mov bx, offset	DrawBuffer
+    129	00D6  BA 001A					 mov dx, FRAME_LENGTH *	2
+    130	00D9  E8 0000e					 call DrawFrameWithTextInGivenPosition
+    131
+    132	00DC  5D 5F 5E 5B				 pop bp	di si bx
+    133	00E0  C3					 ret
+    134	00E1						 endp
+    135
+    136				     ;-------------------------------------------------------------------------------------
+    137				     ; DrawFrameInVideoMemory -	register function
+    138				     ; Expects:	There is already drawn frame in	DrawBuffer
+    139				     ; Returns:	None
+    140				     ; Info:	Copy frame from	DrawBuffer to video memory
+    141				     ; Damage:	ES, CX
+    142				     ;-------------------------------------------------------------------------------------
+    143	00E1			     DrawFrameInVideoMemory    proc
+    144	00E1  53 56 57 55				 push bx si di bp	  ; save non-volatile
+    145	00E5  BB B800					 mov bx, 0b800h
+    146	00E8  8E C3					 mov es, bx
+    147
+    148	00EA  BE 0000e					 mov si, offset	DrawBuffer
+    149	00ED  BF 0404					 mov di, FRAME_SHIFT
+    150	00F0  BB 000F					 mov bx, FRAME_WIDTH
+    151
+    152	00F3						 @@loop_1:
+    153	00F3  B9 000D					     mov cx, FRAME_LENGTH
+    154	00F6  F3> A5					     rep movsw			 ; [ds:si] -> [es:di]
+    155	00F8  83 EF 1A					     sub di, 2 * FRAME_LENGTH
+    156	00FB  81 C7 00A0				     add di, 160
+    157	00FF  4B					     dec bx
+    158	0100  75 F1					     jnz @@loop_1
+    159
+    160	0102  5D 5F 5E 5B				 pop bp	di si bx
+    161	0106  C3					 ret
+    162	0107						 endp
+    163
+    164
+    165				     ;-------------------------------------------------------------------------------------
+    166				     ; DeleteFrameAndFreeBuffers - register function
+    167				     ; Expects:	None
+    168				     ; Returns:	None
+    169				     ; Info:	Copy SaveBuffer	to video memory, then reset SaveBuffer and DrawBuffer
+    170				     ; Damage:	AX, CX
+    171				     ;-------------------------------------------------------------------------------------
+Turbo Assembler	 Version 4.1	    05/03/26 23:07:22	    Page 4
+buffer~1.asm
+
+
+
+    172	0107			     DeleteFrameAndFreeBuffers	  proc
+    173	0107  53 56 57 55				 push bx si di bp	  ; save non-volatile
+    174	010B  BB B800					 mov bx, 0b800h
+    175	010E  8E C3					 mov es, bx
+    176
+    177	0110  BE 0000e					 mov si, offset	SaveBuffer
+    178	0113  BF 0404					 mov di, FRAME_SHIFT
+    179	0116  BB 000F					 mov bx, FRAME_WIDTH
+    180
+    181	0119						 @@loop_1:
+    182	0119  B9 000D					     mov cx, FRAME_LENGTH
+    183	011C  F3> A5					     rep movsw			 ; [ds:si] -> [es:di]
+    184	011E  83 EF 1A					     sub di, 2 * FRAME_LENGTH
+    185	0121  81 C7 00A0				     add di, 160
+    186	0125  4B					     dec bx
+    187	0126  75 F1					     jnz @@loop_1
+    188
+    189	0128  8C D8					 mov ax, ds
+    190	012A  8E C0					 mov es, ax
+    191
+    192	012C  33 C0					 xor ax, ax
+    193	012E  BF 0000e					 mov di, offset	DrawBuffer	 ;
+    194	0131  B9 00C3					 mov cx, FRAME_AREA		 ;
+    195	0134  F3> AB					 rep stosw			 ; обнуляем DrawBuffer
+    196
+    197	0136  BF 0000e					 mov di, offset	SaveBuffer	 ;
+    198	0139  B9 00C3					 mov cx, FRAME_AREA		 ;
+    199	013C  F3> AB					 rep stosw			 ; обнуляем SaveBuffer
+    200
+    201	013E  5D 5F 5E 5B				 pop bp	di si bx
+    202	0142  C3					 ret
+    203	0143						 endp
+    204
+    205
+    206				     ;-------------------------------------------------------------------------------------
+    207				     ; CompareAndUpdatesBuffers	- register function
+    208				     ; Expects:	None
+    209				     ; Returns:	None
+    210				     ; Info:	Compare	DrawBuffer and video memory, save changes in SaveBuffer	and DrawBuffer
+    211				     ; Damage:	AX, ES
+    212				     ;-------------------------------------------------------------------------------------
+    213	0143			     CompareAndUpdatesBuffers	 proc
+    214	0143  53 56 57 55				 push bx si di bp	  ; save non-volatile
+    215
+    216	0147  B8 B800					 mov ax, 0b800h
+    217	014A  8E C0					 mov es, ax
+    218
+    219	014C  BF 0404					 mov di, FRAME_SHIFT
+    220	014F  BE 0000e					 mov si, offset	DrawBuffer
+    221	0152  B8 000F					 mov ax, FRAME_WIDTH
+    222	0155  BB 000D					 mov bx, FRAME_LENGTH
+    223	0158						 @@loop_1:
+    224	0158  A7					     cmpsw
+    225	0159  74 1E					     je	@@skip
+    226
+    227							     CopyFromEsDiToDsSi
+1   228	015B  50					     push ax
+Turbo Assembler	 Version 4.1	    05/03/26 23:07:22	    Page 5
+buffer~1.asm
+
+
+
+1   229	015C  26: 8B 05					     mov ax, es:[di]
+1   230	015F  89 04					     mov ds:[si], ax
+1   231	0161  58					     pop ax
+    232	0162  81 EE 0000e				     sub si, offset DrawBuffer
+    233	0166  81 C6 0000e				     add si, offset SaveBuffer
+    234							     CopyFromEsDiToDsSi
+1   235	016A  50					     push ax
+1   236	016B  26: 8B 05					     mov ax, es:[di]
+1   237	016E  89 04					     mov ds:[si], ax
+1   238	0170  58					     pop ax
+    239	0171  81 EE 0000e				     sub si, offset SaveBuffer
+    240	0175  81 C6 0000e				     add si, offset DrawBuffer
+    241
+    242	0179						     @@skip:
+    243	0179  4B					     dec bx
+    244	017A  75 02					     jnz @@same_string
+    245	017C  74 08					     jz	@@next_string
+    246
+    247	017E						     @@same_string:
+    248	017E  83 C6 02					     add si, 2
+    249	0181  83 C7 02					     add di, 2
+    250	0184  EB D2					     jmp @@loop_1
+    251	0186						     @@next_string:
+    252	0186  83 C6 02					     add si, 2
+    253	0189  83 EF 1A					     sub di, FRAME_LENGTH * 2
+    254	018C  81 C7 00A0				     add di, 160
+    255	0190  BB 000D					     mov bx, FRAME_LENGTH
+    256	0193  48					     dec ax
+    257	0194  75 C2					     jnz @@loop_1
+    258
+    259	0196  5D 5F 5E 5B				 pop bp	di si bx
+    260	019A  C3					 ret
+    261	019B						 endp
+    262
+    263				     end
+Turbo Assembler	 Version 4.1	    05/03/26 23:07:22	    Page 6
+Symbol Table
+
+
+
+
+Symbol Name			  Type	 Value
+
+??DATE				  Text	 "05/03/26"
+??FILENAME			  Text	 "buffer~1"
+??TIME				  Text	 "23:07:22"
+??VERSION			  Number 040A
+@32BIT				  Text	 0
+@@LOOP_1			  Near	 DGROUP:008F
+@@LOOP_1			  Near	 DGROUP:00C0
+@@LOOP_1			  Near	 DGROUP:00F3
+@@LOOP_1			  Near	 DGROUP:0119
+@@LOOP_1			  Near	 DGROUP:0158
+@@NEXT_STRING			  Near	 DGROUP:0186
+@@SAME_STRING			  Near	 DGROUP:017E
+@@SKIP				  Near	 DGROUP:0179
+@CODE				  Text	 DGROUP
+@CODESIZE			  Text	 0
+@CPU				  Text	 0707H
+@CURSEG				  Text	 _TEXT
+@DATA				  Text	 DGROUP
+@DATASIZE			  Text	 0
+@FILENAME			  Text	 BUFFER~1
+@INTERFACE			  Text	 000H
+@MODEL				  Text	 1
+@STACK				  Text	 DGROUP
+@WORDSIZE			  Text	 2
+COMPAREANDUPDATESBUFFERS	  Near	 DGROUP:0143
+DELETEFRAMEANDFREEBUFFERS	  Near	 DGROUP:0107
+DRAWBUFFER			  Word	 DGROUP:---- Extern
+DRAWFRAMEINVIDEOMEMORY		  Near	 DGROUP:00E1
+DRAWFRAMEWITHTEXTINGIVENPOSITION  Near	 DGROUP:---- Extern
+FILLOUTDRAWANDSAVEBUFFER	  Near	 DGROUP:00A9
+FRAME_AREA			  Number 00C3
+FRAME_LENGTH			  Number 000D
+FRAME_SHIFT			  Number 0404
+FRAME_WIDTH			  Number 000F
+ITOA				  Near	 DGROUP:---- Extern
+LENS				  Word	 DGROUP:0046
+MOVEREGISTERTOTEXTREGISTER	  Near	 DGROUP:0084
+NUMREGISTERS			  Word	 DGROUP:---- Extern
+SAVEBUFFER			  Word	 DGROUP:---- Extern
+SETCOLORSOFFRAME		  Near	 DGROUP:006E
+STRS				  Word	 DGROUP:001E
+TEXTREGISTERS			  Byte	 DGROUP:---- Extern
+VAR				  Word	 DGROUP:0000
+
+Macro Name
+
+COPYFROMESDITODSSI
+
+Groups & Segments		  Bit Size Align  Combine Class
+
+DGROUP				  Group
+  _DATA				  16  0000 Word	  Public  DATA
+  _TEXT				  16  019B Word	  Public  CODE
+

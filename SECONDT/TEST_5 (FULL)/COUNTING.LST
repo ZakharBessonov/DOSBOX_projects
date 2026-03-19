@@ -1,4 +1,4 @@
-Turbo Assembler	 Version 4.1	    02/03/26 23:24:33	    Page 1
+Turbo Assembler	 Version 4.1	    04/03/26 19:01:19	    Page 1
 counting.asm
 
 
@@ -60,7 +60,7 @@ counting.asm
      55				     ;		and places them	at the address specified in DS:[BX+DX].
      56				     ; Damage:	SI
      57				     ;-------------------------------------------------------------------------------------
-Turbo Assembler	 Version 4.1	    02/03/26 23:24:33	    Page 2
+Turbo Assembler	 Version 4.1	    04/03/26 19:01:19	    Page 2
 counting.asm
 
 
@@ -122,7 +122,7 @@ counting.asm
     112	0079  EB 0A 90					 jmp @@common_part2
     113
     114	007C						 @@process_second_letter:
-Turbo Assembler	 Version 4.1	    02/03/26 23:24:33	    Page 3
+Turbo Assembler	 Version 4.1	    04/03/26 19:01:19	    Page 3
 counting.asm
 
 
@@ -147,7 +147,7 @@ counting.asm
     132	0091						 endp
     133
     134				     end
-Turbo Assembler	 Version 4.1	    02/03/26 23:24:33	    Page 4
+Turbo Assembler	 Version 4.1	    04/03/26 19:01:19	    Page 4
 Symbol Table
 
 
@@ -155,9 +155,9 @@ Symbol Table
 
 Symbol Name			  Type	 Value
 
-??DATE				  Text	 "02/03/26"
+??DATE				  Text	 "04/03/26"
 ??FILENAME			  Text	 "counting"
-??TIME				  Text	 "23:24:33"
+??TIME				  Text	 "19:01:19"
 ??VERSION			  Number 040A
 @32BIT				  Text	 0
 @@COMMON_PART			  Near	 DGROUP:004B

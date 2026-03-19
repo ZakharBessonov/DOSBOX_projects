@@ -1,0 +1,124 @@
+Turbo Assembler	 Version 4.1	    18/03/26 23:08:53	    Page 1
+vovchi~1.asm
+
+
+
+      1				     .286
+      2	0000			     .model tiny
+      3	0000			     .code
+      4				     org 100h
+      5
+      6				     locals @@
+      7
+      8	0100			     Start:
+      9						 ;  Садимся на 21-ое прерывание	(21h - прерывание DOS)
+     10	0100  B8 3521				 mov ax, 3521h		 ; 35-ая функция 21-ого	прерывания берёт из таблицы
+     11									 ; прерываний адрес старого обработчика, номер которого
+     12									 ; мы положили в AL, и кладёт сегментную часть адреса в	es,
+     13									 ; а смещение в	bx
+     14	0103  CD 21				 int 21h
+     15
+     16	0105  8C 06 0141r			 mov SegOld21, es	 ;
+     17	0109  89 1E 013Fr			 mov OfsOld21, bx	 ;
+     18
+     19	010D  BA 0121r				 mov dx, offset	MyOwn21	 ; dx =	смещение MyOwn08
+     20	0110  B8 2521				 mov ax, 2521h		 ; 25-aя функция 21-ого	прерывания устанавливает в таблицу
+     21									 ; прерываний на месте функции,	которую	мы указываем в AL,
+     22									 ; смещение, указанное в dx
+     23	0113  CD 21				 int 21h
+     24
+     25						 ; Теперь нужно	сделать	программу резидентной
+     26
+     27	0115  B8 3100				 mov ax, 3100h		 ; для этого есть 31-ая	функция	21-ого прерывания
+     28	0118  BA 0162r				 mov dx, offset	EndOfInt ; dx =	смещение метки EndOfInt, соответствующее концу
+     29									 ; программы
+     30
+     31	011B  C1 EA 04				 shr dx, 4		 ; 31-ая функция сохраняет память 16-байтными параграфами.
+     32									 ; Поэтому мы указываем	ей смещение EndOfInt, делённое на 16
+     33	011E  42				 inc dx			 ; Деление должно быть с округлением в большую сторону,
+     34									 ; чтобы наша программа	не была	"обрезана"
+     35	011F  CD 21				 int 21h
+     36
+     37	0121			     MyOwn21	 proc
+     38	0121  53				 push bx       ; сохраняем регистры, которые будут нами	использованы
+     39
+     40	0122  80 FC 09				 cmp ah, 09h
+     41	0125  74 02				 je @@ChangeMessage
+     42	0127  75 14				 jne @@Continue
+     43
+     44	0129					 @@ChangeMessage:
+     45
+     46	0129  8B DA				     mov bx, dx
+     47	012B  80 3F 46				     cmp byte ptr [bx],	'F'
+     48	012E  75 0D				     jne @@Continue
+     49
+     50	0130  0E				     push cs
+     51	0131  1F				     pop ds
+     52
+     53	0132  B4 02				     mov ah, 02h
+     54	0134  B2 07				     mov dl, 07h
+     55	0136  CD 21				     int 21h
+     56
+     57	0138  B4 09				     mov ah, 09h
+Turbo Assembler	 Version 4.1	    18/03/26 23:08:53	    Page 2
+vovchi~1.asm
+
+
+
+     58	013A  BA 0143r				     mov dx, offset MyString
+     59
+     60	013D					 @@Continue:
+     61	013D  5B				 pop bx		; возвращаем регистры обратно
+     62	013E  EA				 db 0eah
+     63	013F  0000		     OfsOld21	 dw 0
+     64	0141  0000		     SegOld21	 dw 0
+     65	0143					 endp
+     66
+     67	0143  95 AE AF 20 E5 ED	A9+  MyString	 db 'Хоп хэй лала лэй -	ты взломан!$'
+     68	      20 AB A0 AB A0 20	AB+
+     69	      ED A9 20 2D 20 E2	EB+
+     70	      20 A2 A7 AB AE AC	A0+
+     71	      AD 21 24
+     72
+     73	0162			     EndOfInt:
+     74
+     75				     end     Start
+Turbo Assembler	 Version 4.1	    18/03/26 23:08:53	    Page 3
+Symbol Table
+
+
+
+
+Symbol Name			  Type	 Value
+
+??DATE				  Text	 "18/03/26"
+??FILENAME			  Text	 "vovchi~1"
+??TIME				  Text	 "23:08:53"
+??VERSION			  Number 040A
+@32BIT				  Text	 0
+@@CHANGEMESSAGE			  Near	 DGROUP:0129
+@@CONTINUE			  Near	 DGROUP:013D
+@CODE				  Text	 DGROUP
+@CODESIZE			  Text	 0
+@CPU				  Text	 0707H
+@CURSEG				  Text	 _TEXT
+@DATA				  Text	 DGROUP
+@DATASIZE			  Text	 0
+@FILENAME			  Text	 VOVCHI~1
+@INTERFACE			  Text	 000H
+@MODEL				  Text	 1
+@STACK				  Text	 DGROUP
+@WORDSIZE			  Text	 2
+ENDOFINT			  Near	 DGROUP:0162
+MYOWN21				  Near	 DGROUP:0121
+MYSTRING			  Byte	 DGROUP:0143
+OFSOLD21			  Word	 DGROUP:013F
+SEGOLD21			  Word	 DGROUP:0141
+START				  Near	 DGROUP:0100
+
+Groups & Segments		  Bit Size Align  Combine Class
+
+DGROUP				  Group
+  _DATA				  16  0000 Word	  Public  DATA
+  _TEXT				  16  0162 Word	  Public  CODE
+

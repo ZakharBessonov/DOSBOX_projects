@@ -1,0 +1,253 @@
+Turbo Assembler	 Version 4.1	    12/03/26 23:11:35	    Page 1
+crackme.asm
+
+
+
+      1				     .286
+      2	0000			     .model tiny
+      3				     locals @@
+      4
+      5	0000			     .data
+      6	0000  18		     InputBuffer     db	18h
+      7	0001  00				     db	0
+      8	0002  12*(00)				     db	18 dup(0)
+      9
+     10	0014  7B 79 7C 6C 66 77	68+  TruePassword    db	'{y|lfwhzz~vyk+'	 ; шифр	Цезаря со смещением на 7 позиций вперёд
+     11	      7A 7A 7E 76 79 6B	2B
+     12	0022  82 82 85 84 88 92	85+  PromptToInput   db	'ВВЕДИТЕ ПАРОЛЬ	(символ	доллара	является служебным,', 0dh, 0ah
+     13	      20 8F 80 90 8E 8B	9C+
+     14	      20 28 E1 A8 AC A2	AE+
+     15	      AB 20 A4 AE AB AB	A0+
+     16	      E0 A0 20 EF A2 AB	EF+
+     17	      A5 E2 E1 EF 20 E1	AB+
+     18	      E3 A6 A5 A1 AD EB	AC+
+     19	      2C 0D 0A
+     20	0056  AD A5 20 A2 E5 AE	A4+		     db	'не входит в пароль, все символы после него (включая его самого)', 0dh,	0ah
+     21	      A8 E2 20 A2 20 AF	A0+
+     22	      E0 AE AB EC 2C 20	A2+
+     23	      E1 A5 20 E1 A8 AC	A2+
+     24	      AE AB EB 20 AF AE	E1+
+     25	      AB A5 20 AD A5 A3	AE+
+     26	      20 28 A2 AA AB EE	E7+
+     27	      A0 EF 20 A5 A3 AE	20+
+     28	      E1 A0 AC AE A3 AE	29+
+     29	      0D 0A
+     30	0097  A8 A3 AD AE E0 A8	E0+		     db	'игнорируются):	$'
+     31	      E3 EE E2 E1 EF 29	3A+
+     32	      20 24
+     33	00A7  0D 0A 24		     CRLF	     db	0dh, 0ah, '$'			 ; \r\n
+     34	00AA  41 63 63 65 73 73	20+  AccessGranted   db	'Access	granted! Now you can do	your dark hacker dealings.$'
+     35	      67 72 61 6E 74 65	64+
+     36	      21 20 4E 6F 77 20	79+
+     37	      6F 75 20 63 61 6E	20+
+     38	      64 6F 20 79 6F 75	72+
+     39	      20 64 61 72 6B 20	68+
+     40	      61 63 6B 65 72 20	64+
+     41	      65 61 6C 69 6E 67	73+
+     42	      2E 24
+     43	00E4  41 63 63 65 73 73	20+  AccessDenied    db	'Access	denied!	Think better.$'
+     44	      64 65 6E 69 65 64	21+
+     45	      20 54 68 69 6E 6B	20+
+     46	      62 65 74 74 65 72	2E+
+     47	      24
+     48
+     49	0101			     .code
+     50				     org 100h
+     51
+     52				     ;-------------------------------------------------------------------------------------
+     53				     ; AddTerminator - macros
+     54				     ; Expects:	 DX - offset of	string DS:[DX] where fn	0ah has	written	the string
+     55				     ; Returns:	 None
+     56				     ; Info:	 Add terminator	'$' in the end of the string in	DS:[DX]
+     57				     ; Damage:	 No damage
+Turbo Assembler	 Version 4.1	    12/03/26 23:11:35	    Page 2
+crackme.asm
+
+
+
+     58				     ;-------------------------------------------------------------------------------------
+     59				     AddTerminator	     MACRO
+     60							     push bx di
+     61							     mov di, dx
+     62							     xor bx, bx
+     63							     mov bl, byte ptr ds:[di+1]
+     64							     add bx, 2
+     65							     mov byte ptr ds:[di+bx], '$'
+     66							     pop bx di
+     67							     ENDM
+     68
+     69	0100			     Start:
+     70	0100  B4 09					     mov ah, 09h			 ;
+     71	0102  BA 0022r					     mov dx, offset PromptToInput	 ;
+     72	0105  CD 21					     int 21h				 ; предложение ввести пароль
+     73
+     74	0107  B4 0A					     mov ah, 0ah			 ;
+     75	0109  BA 0000r					     mov dx, offset InputBuffer		 ;
+     76	010C  CD 21					     int 21h				 ; ввод	пароля пользователем
+     77
+     78							     AddTerminator			 ; добавляем $ в конец строки
+1    79	010E  53 57					     push bx di
+1    80	0110  8B FA					     mov di, dx
+1    81	0112  33 DB					     xor bx, bx
+1    82	0114  8A 5D 01					     mov bl, byte ptr ds:[di+1]
+1    83	0117  83 C3 02					     add bx, 2
+1    84	011A  C6 01 24					     mov byte ptr ds:[di+bx], '$'
+1    85	011D  5B 5F					     pop bx di
+     86
+     87	011F  B4 09					     mov ah, 09h
+     88	0121  BA 00A7r					     mov dx, offset CRLF
+     89	0124  CD 21					     int 21h
+     90
+     91	0126  BE 0002r					     lea si, [InputBuffer+2]		 ;
+     92	0129  BF 0014r					     mov di, offset TruePassword	 ;
+     93	012C  E8 001B					     call StrCmp			 ; сравниваем строки
+     94
+     95	012F  3D 0000					     cmp ax, 0
+     96	0132  74 03					     je	@@right_password
+     97	0134  EB 09 90					     jmp @@wrong_password
+     98
+     99	0137						     @@right_password:			 ; если	пароль верный
+    100	0137  B4 09					     mov ah, 09h
+    101	0139  BA 00AAr					     mov dx, offset AccessGranted
+    102	013C  EB 06 90					     jmp @@finish
+    103
+    104	013F						     @@wrong_password:			 ; если	пароль неверный
+    105	013F  B4 09					     mov ah, 09h
+    106	0141  BA 00E4r					     mov dx, offset AccessDenied
+    107
+    108	0144						     @@finish:
+    109	0144  CD 21					     int 21h
+    110
+    111	0146  B4 4C					     mov ah, 04ch
+    112	0148  CD 21					     int 21h
+    113
+    114				     ;-------------------------------------------------------------------------------------
+Turbo Assembler	 Version 4.1	    12/03/26 23:11:35	    Page 3
+crackme.asm
+
+
+
+    115				     ; StrCmp -	register function
+    116				     ; Expects:	 SI - offset of	1st string DS:[SI]
+    117				     ;		 DI - offset of	2nd string ES:[DI]
+    118				     ;		 (both strings must be terminated with '$')
+    119				     ; Returns:	 AX - result of	comparison (-1 (FFFF) if 1st str less than 2nd (in
+    120				     ;		      lexicographical order 1st	str comes before the 2nd), 0 if	1st and	2nd
+    121				     ;		      strs match, and 1	else)
+    122				     ; Info:	 Compare strings from ES:[SI] and ES:[DI] and return result in AX
+    123				     ; Damage:	 DX
+    124				     ;-------------------------------------------------------------------------------------
+    125	014A			     StrCmp		     proc
+    126	014A  53					     push bx		  ; save non-volatile
+    127	014B  33 DB					     xor bx, bx
+    128
+    129	014D						     @@loop_comparison:
+    130	014D  8A 14						 mov dl, byte ptr ds:[si]
+    131	014F  26: 8A 35						 mov dh, byte ptr es:[di]
+    132	0152  80 EE 07						 sub dh, 7		     ; учитываем шифр Цезаря
+    133
+    134	0155  8A DA						 mov bl, dl
+    135	0157  80 EB 24						 sub bl, '$'
+    136	015A  8A FE						 mov bh, dh
+    137	015C  80 EF 24						 sub bh, '$'
+    138
+    139	015F  83 FB 00						 cmp bx, 0
+    140	0162  74 21						 je @@return_0000
+    141	0164  80 FB 00						 cmp bl, 0
+    142	0167  74 21						 je @@return_FFFF
+    143	0169  80 FF 00						 cmp bh, 0
+    144	016C  74 11						 je @@return_0001
+    145
+    146	016E  3A D6						 cmp dl, dh
+    147	0170  74 03						 je @@continue_comparison
+    148	0172  EB 05 90						 jmp @@count_result
+    149
+    150	0175							 @@continue_comparison:
+    151	0175  46						     inc si
+    152	0176  47						     inc di
+    153	0177  EB D4						     jmp @@loop_comparison
+    154
+    155
+    156
+    157	0179						     @@count_result:
+    158	0179  3A D6					     cmp dl, dh
+    159	017B  72 0D					     jb	@@return_FFFF
+    160	017D  77 00					     ja	@@return_0001
+    161
+    162	017F						     @@return_0001:
+    163	017F  B8 0001					     mov ax, 01h
+    164	0182  EB 0C 90					     jmp @@exit
+    165
+    166	0185						     @@return_0000:
+    167	0185  33 C0					     xor ax, ax
+    168	0187  EB 07 90					     jmp @@exit
+    169
+    170	018A						     @@return_FFFF:
+    171	018A  B8 FFFF					     mov ax, 0ffffh
+Turbo Assembler	 Version 4.1	    12/03/26 23:11:35	    Page 4
+crackme.asm
+
+
+
+    172	018D  EB 01 90					     jmp @@exit
+    173
+    174	0190						     @@exit:
+    175
+    176	0190  5B					     pop bx
+    177	0191  C3					     ret
+    178	0192						     endp
+    179
+    180				     end		     Start
+Turbo Assembler	 Version 4.1	    12/03/26 23:11:35	    Page 5
+Symbol Table
+
+
+
+
+Symbol Name			  Type	 Value
+
+??DATE				  Text	 "12/03/26"
+??FILENAME			  Text	 "crackme "
+??TIME				  Text	 "23:11:35"
+??VERSION			  Number 040A
+@32BIT				  Text	 0
+@@CONTINUE_COMPARISON		  Near	 DGROUP:0175
+@@COUNT_RESULT			  Near	 DGROUP:0179
+@@EXIT				  Near	 DGROUP:0190
+@@FINISH			  Near	 DGROUP:0144
+@@LOOP_COMPARISON		  Near	 DGROUP:014D
+@@RETURN_0000			  Near	 DGROUP:0185
+@@RETURN_0001			  Near	 DGROUP:017F
+@@RETURN_FFFF			  Near	 DGROUP:018A
+@@RIGHT_PASSWORD		  Near	 DGROUP:0137
+@@WRONG_PASSWORD		  Near	 DGROUP:013F
+@CODE				  Text	 DGROUP
+@CODESIZE			  Text	 0
+@CPU				  Text	 0707H
+@CURSEG				  Text	 _TEXT
+@DATA				  Text	 DGROUP
+@DATASIZE			  Text	 0
+@FILENAME			  Text	 CRACKME
+@INTERFACE			  Text	 000H
+@MODEL				  Text	 1
+@STACK				  Text	 DGROUP
+@WORDSIZE			  Text	 2
+ACCESSDENIED			  Byte	 DGROUP:00E4
+ACCESSGRANTED			  Byte	 DGROUP:00AA
+CRLF				  Byte	 DGROUP:00A7
+INPUTBUFFER			  Byte	 DGROUP:0000
+PROMPTTOINPUT			  Byte	 DGROUP:0022
+START				  Near	 DGROUP:0100
+STRCMP				  Near	 DGROUP:014A
+TRUEPASSWORD			  Byte	 DGROUP:0014
+
+Macro Name
+
+ADDTERMINATOR
+
+Groups & Segments		  Bit Size Align  Combine Class
+
+DGROUP				  Group
+  _DATA				  16  0101 Word	  Public  DATA
+  _TEXT				  16  0192 Word	  Public  CODE
+

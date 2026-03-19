@@ -1,0 +1,58 @@
+Turbo Assembler	 Version 4.1	    12/03/26 19:13:16	    Page 1
+settime.asm
+
+
+
+      1				     .286
+      2	0000			     .model tiny
+      3				     locals @@
+      4
+      5	0000			     .code
+      6				     org 100h
+      7
+      8	0100			     Start:
+      9	0100  B4 2D				     mov ah, 2dh
+     10
+     11	0102  B5 12				     mov ch, 18
+     12	0104  B1 30				     mov cl, 48
+     13	0106  B6 00				     mov dh, 0
+     14	0108  B2 00				     mov dl, 0
+     15
+     16	010A  CD 21				     int 21h
+     17
+     18	010C  B4 4C				     mov ah, 04ch
+     19	010E  CD 21				     int 21h
+     20
+     21				     end	     Start
+Turbo Assembler	 Version 4.1	    12/03/26 19:13:16	    Page 2
+Symbol Table
+
+
+
+
+Symbol Name			  Type	 Value
+
+??DATE				  Text	 "12/03/26"
+??FILENAME			  Text	 "settime "
+??TIME				  Text	 "19:13:16"
+??VERSION			  Number 040A
+@32BIT				  Text	 0
+@CODE				  Text	 DGROUP
+@CODESIZE			  Text	 0
+@CPU				  Text	 0707H
+@CURSEG				  Text	 _TEXT
+@DATA				  Text	 DGROUP
+@DATASIZE			  Text	 0
+@FILENAME			  Text	 SETTIME
+@INTERFACE			  Text	 000H
+@MODEL				  Text	 1
+@STACK				  Text	 DGROUP
+@WORDSIZE			  Text	 2
+START				  Near	 DGROUP:0100
+
+Groups & Segments		  Bit Size Align  Combine Class
+
+DGROUP				  Group
+  _DATA				  16  0000 Word	  Public  DATA
+  _TEXT				  16  0110 Word	  Public  CODE
+

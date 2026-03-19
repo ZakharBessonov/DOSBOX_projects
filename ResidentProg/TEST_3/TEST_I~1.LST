@@ -1,0 +1,87 @@
+Turbo Assembler	 Version 4.1	    05/03/26 20:06:47	    Page 1
+test_i~1.asm
+
+
+
+      1				     .286
+      2	0000			     .model tiny
+      3	0000			     .code
+      4				     org 100h
+      5
+      6	0100			     Start:
+      7	0100  B8 5046					 mov ax, 5046h
+      8	0103  BB 010Er					 lea bx, [String]
+      9	0106  E8 0009					 call ItoA
+     10	0109  B8 4C00					 mov ax, 4c00h
+     11	010C  CD 21					 int 21h
+     12
+     13	010E  30 30 30 30	     String db '0000'
+     14
+     15	0112			     ItoA		 proc
+     16	0112  8B D0					 mov dx, ax
+     17	0114  8B CB					 mov cx, bx
+     18	0116  83 C3 04					 add bx, 4
+     19
+     20	0119						 @@loop_1:
+     21	0119  25 FFF0					     and ax, 0fff0h	 ; зануляем последние 4 байта
+     22	011C  2B D0					     sub dx, ax
+     23	011E  83 FA 0A					     cmp dx, 10
+     24	0121  72 06					     jb	@@digit
+     25
+     26	0123  83 C2 41					     add dx, 'A'
+     27	0126  EB 07 90					     jmp @finish_convert
+     28
+     29
+     30	0129						     @@digit:
+     31	0129  83 C2 30					     add dx, '0'
+     32	012C  EB 01 90					     jmp @finish_convert
+     33
+     34	012F						     @finish_convert:
+     35	012F  2E: 88 57	FF				     mov byte ptr cs:[bx-1], dl
+     36	0133  C1 E8 04					     shr ax, 4
+     37	0136  8B D0					     mov dx, ax
+     38	0138  4B					     dec bx
+     39	0139  3B D9					     cmp bx, cx
+     40	013B  75 DC					     jne @@loop_1
+     41
+     42	013D  C3					 ret
+     43	013E						 endp
+     44
+     45				     end		 Start
+Turbo Assembler	 Version 4.1	    05/03/26 20:06:47	    Page 2
+Symbol Table
+
+
+
+
+Symbol Name			  Type	 Value
+
+??DATE				  Text	 "05/03/26"
+??FILENAME			  Text	 "test_i~1"
+??TIME				  Text	 "20:06:47"
+??VERSION			  Number 040A
+@32BIT				  Text	 0
+@@DIGIT				  Near	 DGROUP:0129
+@@LOOP_1			  Near	 DGROUP:0119
+@CODE				  Text	 DGROUP
+@CODESIZE			  Text	 0
+@CPU				  Text	 0707H
+@CURSEG				  Text	 _TEXT
+@DATA				  Text	 DGROUP
+@DATASIZE			  Text	 0
+@FILENAME			  Text	 TEST_I~1
+@FINISH_CONVERT			  Near	 DGROUP:012F
+@INTERFACE			  Text	 000H
+@MODEL				  Text	 1
+@STACK				  Text	 DGROUP
+@WORDSIZE			  Text	 2
+ITOA				  Near	 DGROUP:0112
+START				  Near	 DGROUP:0100
+STRING				  Byte	 DGROUP:010E
+
+Groups & Segments		  Bit Size Align  Combine Class
+
+DGROUP				  Group
+  _DATA				  16  0000 Word	  Public  DATA
+  _TEXT				  16  013E Word	  Public  CODE
+

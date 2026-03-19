@@ -1,0 +1,76 @@
+Turbo Assembler	 Version 4.1	    04/03/26 23:40:28	    Page 1
+frame_~1.asm
+
+
+
+      1	0000			     .model tiny
+      2	0000			     .data
+      3
+      4	0000  14*(0000)		     var dw 20 dup(0)
+      5	0028  14*(0000)		     strs dw 20	dup(0)
+      6	0050  14*(0000)		     lens dw 20	dup(0)
+      7
+      8	0078			     .code
+      9				     .286
+     10
+     11				     org 100h
+     12
+     13				     ; EXTRN DrawFrameWithText:NEAR
+     14				     EXTRN DrawFrameWithTextInGivenPosition:NEAR
+     15				     PUBLIC var
+     16				     PUBLIC strs
+     17				     PUBLIC lens
+     18
+     19	0100			     Start:
+     20							 ; START_SHIFT		equ 13*80*2+80
+     21	      =0032					 START_SHIFT	      equ 50
+     22
+     23	0100  B8 0081					 mov ax, 0081h
+     24	0103  BB 0032					 mov bx, START_SHIFT
+     25	0106  68 B800					 push 0b800h
+     26	0109  07					 pop es
+     27							 ; call	DrawFrameWithText
+     28	010A  BA 0018					 mov dx, 24
+     29	010D  E8 0000e					 call DrawFrameWithTextInGivenPosition
+     30
+     31	0110  B8 4C00					     mov ax, 4c00h
+     32	0113  CD 21					     int 21h		     ; end
+     33
+     34				     end		 Start
+Turbo Assembler	 Version 4.1	    04/03/26 23:40:28	    Page 2
+Symbol Table
+
+
+
+
+Symbol Name			  Type	 Value
+
+??DATE				  Text	 "04/03/26"
+??FILENAME			  Text	 "frame_~1"
+??TIME				  Text	 "23:40:28"
+??VERSION			  Number 040A
+@32BIT				  Text	 0
+@CODE				  Text	 DGROUP
+@CODESIZE			  Text	 0
+@CPU				  Text	 0707H
+@CURSEG				  Text	 _TEXT
+@DATA				  Text	 DGROUP
+@DATASIZE			  Text	 0
+@FILENAME			  Text	 FRAME_~1
+@INTERFACE			  Text	 000H
+@MODEL				  Text	 1
+@STACK				  Text	 DGROUP
+@WORDSIZE			  Text	 2
+DRAWFRAMEWITHTEXTINGIVENPOSITION  Near	 DGROUP:---- Extern
+LENS				  Word	 DGROUP:0050
+START				  Near	 DGROUP:0100
+START_SHIFT			  Number 0032
+STRS				  Word	 DGROUP:0028
+VAR				  Word	 DGROUP:0000
+
+Groups & Segments		  Bit Size Align  Combine Class
+
+DGROUP				  Group
+  _DATA				  16  0078 Word	  Public  DATA
+  _TEXT				  16  0115 Word	  Public  CODE
+

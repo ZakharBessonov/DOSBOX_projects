@@ -1,0 +1,402 @@
+Turbo Assembler	 Version 4.1	    04/03/26 23:37:08	    Page 1
+frame_~2.asm
+
+
+
+      1	0000			     .model tiny
+      2	0000			     .code
+      3				     .286
+      4
+      5				     locals @@
+      6
+      7				     EXTRN GetNumbers:NEAR
+      8				     EXTRN GetNumber: NEAR
+      9				     EXTRN var:	      WORD
+     10				     EXTRN strs:      WORD
+     11				     EXTRN lens:      WORD
+     12				     PUBLIC DrawFrameWithTextInGivenPosition
+     13
+     14				     ;-------------------------------------------------------------------------------------
+     15				     ; DrawFrameWithTextInGivenPosition	- register function
+     16				     ; Expects:	 AX - address of the beginning of string in memory DS:[AX]
+     17				     ;		 BX - START_SHIFT in memory relative to	es:[0000]
+     18				     ;		 ES - segment address where we draw frame (for example,	0b800h - video memory)
+     19				     ;		 DX - width of whole string in memory where we draw frame (in video memory, for
+     20				     ;		      example, whole string has	lenght 160 bytes => dx = 160)
+     21				     ;		 !! Function also requires three arrays	for store data - var dw	20 dup(0),
+     22				     ;		 strs dw 20 dup(0)and lens dw 20 dup(0)
+     23				     ; Returns:	 None
+     24				     ; Info:	 Draw frame with text from DS:[AX] in memory, and left high corner of frame
+     25				     ;		 is es:[START_SHIFT].
+     26				     ; Damage:	 DX
+     27				     ;-------------------------------------------------------------------------------------
+     28	0000			     DrawFrameWithTextInGivenPosition	proc
+     29	      =0064					 MAX_LENGTH_OF_STRING equ 100
+     30
+     31	0000  53 56 57 55				 push bx si di bp	  ; save non-volatile
+     32	0004  52 53 50					 push dx bx ax
+     33	0007  FC					 cld
+     34
+     35	0008  BB 0000e					 lea bx, [var]
+     36	000B  5F					 pop di
+     37	000C  B8 0003					 mov ax, 3h
+     38	000F  E8 0000e					 call GetNumbers	     ; entering	color attributes to var[0], var[1]  +
+     39				     and var[2]
+     40
+     41	0012  89 3E 0006e				 mov [var+6], di	     ;
+     42	0016  83 06 0006e 09				 add [var+6], 9h	     ; var[6] =	&string
+     43
+     44	001B  8B 1E 0006e				 mov bx, [var+6]	     ;
+     45	001F  E8 003B					 call CountAndSaveStrings    ; save addresses of strings in strs and their  +
+     46				     lengths in	lens
+     47	0022  89 1E 000Ae				 mov [var+10], bx	     ; var[10] = count of strings
+     48
+     49	0026  8B 1E 000Ae				 mov bx, [var+10]	     ;
+     50	002A  E8 0063					 call FindMaxLength	     ; finds string with maximum length	and put	this+
+     51				     length to ax
+     52	002D  A3 000Ce					 mov [var+12], ax	     ; var[12] = maximum length	of string
+     53
+     54	0030  8A 26 0000e				 mov ah, byte ptr [var]	     ;
+     55	0034  A0 0001e					 mov al, byte ptr [var+1]    ;
+     56	0037  5F					 pop di			     ;
+     57	0038  5D					 pop bp			     ;
+Turbo Assembler	 Version 4.1	    04/03/26 23:37:08	    Page 2
+frame_~2.asm
+
+
+
+     58	0039  55					 push bp		     ;
+     59	003A  57					 push di		     ;
+     60	003B  8B 0E 000Ce				 mov cx, [var+12]	     ;
+     61	003F  8B 16 000Ae				 mov dx, [var+10]	     ;
+     62	0043  E8 006A					 call PrintBackAndFrame	     ; print frame in video memory
+     63
+     64							 ; 5th and 4th argument	already	in stack
+     65	0046  FF 36 000Ce				 push [var+12]		     ;
+     66	004A  FF 36 000Ae				 push [var+10]		     ;
+     67	004E  FF 36 0002e				 push [var+2]		     ;
+     68	0052  E8 00D9					 call PrintText		     ; print text to video memory
+     69	0055  83 C4 0A					 add sp, 10		     ; т. к. CDECL, то стек очищает  +
+     70				     вызывающая
+     71										     ; функции PrintText	на самом	    +
+     72				     деле передаются
+     73										     ; пять	аргументов, просто  +
+     74				     два последних
+     75										     ; аргумента уже лежат в	    +
+     76				     стеке
+     77
+     78	0058  5D 5F 5E 5B				 pop bp	di si bx
+     79	005C  C3					 ret
+     80	005D						 endp
+     81
+     82
+     83				     ;-------------------------------------------------------------------------------------
+     84				     ; CountAndSaveStrings - register function
+     85				     ; Expects:	BX - address of	the beginning of string	from command line in memory DS:[BX]
+     86				     ; Returns:	BX - count of strings
+     87				     ; Info:	Save addresses of strings in [strs] and	their lengths in [lens], count of strings
+     88				     ;		saved in BX
+     89				     ; Damage:	DI, ES,	DX, AL,	CX
+     90				     ;-------------------------------------------------------------------------------------
+     91	005D			     CountAndSaveStrings proc
+     92	005D  8C DF					 mov di, ds
+     93	005F  06					 push es
+     94	0060  8E C7					 mov es, di		 ; es =	ds
+     95
+     96	0062  8B FB					 mov di, bx		 ; now bx is free in essence
+     97	0064  33 DB					 xor bx, bx		 ; bx -	counter	of strings
+     98	0066  8B D7					 mov dx, di		 ; dx save old di
+     99
+    100	0068  B0 23					 mov al, '#'
+    101	006A  B9 0064					 mov cx, MAX_LENGTH_OF_STRING
+    102
+    103	006D						 @@do_while:
+    104	006D  F2> AE					     repne scasb
+    105	006F  4F					     dec di
+    106
+    107	0070  D1 E3					     shl bx, 1
+    108	0072  89 BF 0000e				     mov [lens+bx], di
+    109	0076  29 97 0000e				     sub [lens+bx], dx
+    110
+    111	007A  89 97 0000e				     mov [strs+bx], dx
+    112	007E  D1 EB					     shr bx, 1
+    113							     ; now di points to	'#'. We	need to	inc di
+    114	0080  47					     inc di
+Turbo Assembler	 Version 4.1	    04/03/26 23:37:08	    Page 3
+frame_~2.asm
+
+
+
+    115	0081  8B D7					     mov dx, di
+    116	0083  B9 0064					     mov cx, MAX_LENGTH_OF_STRING
+    117	0086  43					     inc bx
+    118	0087  80 3D 24					     cmp byte ptr [di],	'$'
+    119	008A  74 02					     je	@@finish
+    120	008C  EB DF					     jmp @@do_while
+    121
+    122	008E						 @@finish:
+    123	008E  07					     pop es
+    124	008F  C3					     ret
+    125
+    126	0090						 endp
+    127
+    128
+    129				     ;-------------------------------------------------------------------------------------
+    130				     ; FindMaxLength - register	function
+    131				     ; Expects:	BX - count of strings in strs
+    132				     ; Returns:	AX - maximum length of string
+    133				     ; Info:	Finds string with maximum length in [lens] and put this	length to AX
+    134				     ; Damage:	DX
+    135				     ;-------------------------------------------------------------------------------------
+    136	0090			     FindMaxLength	 proc
+    137	0090  33 C0					 xor ax, ax	     ; save maximum length
+    138	0092  33 D2					 xor dx, dx
+    139
+    140	0094  83 FB 00					 cmp bx, 0h
+    141	0097  74 16					 je @@exit
+    142
+    143	0099						 @@do_while:
+    144	0099  4B					     dec bx
+    145	009A  D1 E3					     shl bx, 1
+    146	009C  39 87 0000e				     cmp [lens+bx], ax
+    147	00A0  76 04					     jbe @@no_change_ax
+    148
+    149	00A2  8B 87 0000e				     mov ax, [lens+bx]
+    150
+    151	00A6						     @@no_change_ax:
+    152	00A6  D1 EB					     shr bx, 1
+    153
+    154	00A8  83 FB 00					     cmp bx, 0h
+    155	00AB  74 02					     je	@@exit
+    156	00AD  EB EA					     jmp @@do_while
+    157
+    158	00AF						 @@exit:
+    159	00AF  C3					     ret
+    160	00B0						 endp
+    161
+    162				     ;-------------------------------------------------------------------------------------
+    163				     ; PrintBackAndFrame - register function
+    164				     ; Expects:	 AH - color atribute for background
+    165				     ;		 AL - color atribute for frame
+    166				     ;		 DI - address of START_SHIFT in	video memory for printing string ES:[DI]
+    167				     ;		 CX - maximum length of	string from command line
+    168				     ;		 DX - count of strings
+    169				     ;		 BP - width of whole string in memory where we draw frame (in video memory, for
+    170				     ;		      example, whole string has	lenght 160 bytes => bp = 160)
+    171				     ;		 ES - address at which video memory begin
+Turbo Assembler	 Version 4.1	    04/03/26 23:37:08	    Page 4
+frame_~2.asm
+
+
+
+    172				     ; Returns:	 None
+    173				     ; Info:	 Print backgroud and frame for strings
+    174				     ; Damage:	 No damage
+    175				     ;-------------------------------------------------------------------------------------
+    176	00B0			     PrintBackAndFrame	 proc
+    177	00B0  56 57 55					 push si di bp	       ; save non-volatile
+    178
+    179	00B3  50 53 51 52				 push ax bx cx dx    ;
+    180	00B7  8B D1					 mov dx, cx	     ;
+    181	00B9  83 C2 03					 add dx, 3h	     ;
+    182	00BC  B1 BB					 mov cl, 0bbh	     ;
+    183	00BE  8A E8					 mov ch, al	     ;
+    184	00C0  B3 CD					 mov bl, 0cdh	     ;
+    185	00C2  8A F8					 mov bh, al	     ;
+    186	00C4  8A E0					 mov ah, al	     ;
+    187	00C6  B0 C9					 mov al, 0c9h	     ;
+    188	00C8  E8 0045					 call PrintString    ;
+    189	00CB  5A 59 5B 58				 pop dx	cx bx ax     ; draw top	line
+    190
+    191	00CF  8B F2					 mov si, dx
+    192
+    193	00D1  50 53 51 52				 push ax bx cx dx
+    194	00D5  8B D1					 mov dx, cx
+    195	00D7  83 C2 03					 add dx, 3h
+    196	00DA  B1 BA					 mov cl, 0bah
+    197	00DC  8A E8					 mov ch, al
+    198	00DE  B3 20					 mov bl, 20h
+    199	00E0  8A FC					 mov bh, ah
+    200	00E2  8A E0					 mov ah, al
+    201	00E4  B0 BA					 mov al, 0bah
+    202
+    203	00E6						 @@loop_1:		    ; draw middle lines
+    204	00E6  E8 0027					     call PrintString
+    205	00E9  4E					     dec si
+    206	00EA  75 FA					     jnz @@loop_1
+    207
+    208	00EC  5A 59 5B 58				 pop dx	cx bx ax
+    209
+    210	00F0  50 53 51 52				 push ax bx cx dx    ;
+    211	00F4  8B D1					 mov dx, cx	     ;
+    212	00F6  83 C2 03					 add dx, 3h	     ;
+    213	00F9  B1 BC					 mov cl, 0bch	     ;
+    214	00FB  8A E8					 mov ch, al	     ;
+    215	00FD  B3 CD					 mov bl, 0cdh	     ;
+    216	00FF  8A F8					 mov bh, al	     ;
+    217	0101  8A E0					 mov ah, al	     ;
+    218	0103  B0 C8					 mov al, 0c8h	     ;
+    219	0105  E8 0008					 call PrintString    ; draw bottom line
+    220	0108  5A 59 5B 58				 pop dx	cx bx ax     ;
+    221
+    222	010C  5D 5F 5E					 pop bp	di si
+    223	010F  C3					 ret
+    224	0110						 endp
+    225
+    226
+    227				     ;-------------------------------------------------------------------------------------
+    228				     ; PrintString - register function
+Turbo Assembler	 Version 4.1	    04/03/26 23:37:08	    Page 5
+frame_~2.asm
+
+
+
+    229				     ; Expects:	 AX - color atribute and symbol	for leftmost character
+    230				     ;		 BX - color atribute and symbol	for middle characters
+    231				     ;		 CX - color atribute and symbol	for rightmost characters
+    232				     ;		 DX - length of	string
+    233				     ;		 BP - width of whole string in memory where we draw frame (in video memory, for
+    234				     ;		      example, whole string has	lenght 160 bytes => bp = 160)
+    235				     ;		 DI - start cell in video memory
+    236				     ; Returns:	 None
+    237				     ; Info:	 Print one string to video memory
+    238				     ; Damage:	 No damage
+    239				     ;-------------------------------------------------------------------------------------
+    240	0110			     PrintString	 proc
+    241	0110  50 53 51 52				 push ax bx cx dx
+    242	0114  52					 push dx
+    243	0115  87 D1					 xchg dx, cx
+    244	0117  83 E9 02					 sub cx, 2
+    245
+    246	011A  AB					 stosw
+    247	011B  8B C3					 mov ax, bx
+    248	011D  F3> AB					 rep stosw
+    249	011F  8B C2					 mov ax, dx
+    250	0121  AB					 stosw
+    251
+    252	0122  5A					 pop dx
+    253	0123  D1 E2					 shl dx, 1
+    254	0125  2B FA					 sub di, dx	     ; "возврат каретки"
+    255	0127  03 FD					 add di, bp	    ; переход на следующую строку
+    256
+    257	0129  5A 59 5B 58				 pop dx	cx bx ax
+    258	012D  C3					 ret
+    259	012E						 endp
+    260
+    261
+    262				     ;-------------------------------------------------------------------------------------
+    263				     ; PrintText - stack function (CDECL)
+    264				     ; Expects:	1st arg	- color	attribute for symbols in string
+    265				     ;		2nd arg	- count	of string
+    266				     ;		3rd arg	- max lenght of	string
+    267				     ;		4th arg	- START_SHIFT
+    268				     ;		5th arg	- width	of whole string	in memory where	we draw	frame (in video	memory,	for
+    269				     ;			  example, whole string	has lenght 160 bytes =>	bp = 160)
+    270				     ; Returns:	None
+    271				     ; Info:	Print text in video memory
+    272				     ; Damage: AX, CX, BX, DX, DI, SI
+    273				     ;-------------------------------------------------------------------------------------
+    274	012E			     PrintText		 proc
+    275	012E  55					 push bp
+    276	012F  8B EC					 mov bp, sp		 ; пролог	функции
+    277
+    278	0131  8B 4E 04					 mov cx, [bp + 4]	 ; cx =	[bp + 4] = 1st arg
+    279	0134  8B 56 06					 mov dx, [bp + 6]	 ; dx =	[bp + 6] = 2nd arg
+    280	0137  8B 46 08					 mov ax, [bp + 8]	 ; ax =	[bp + 8] = 3rd arg
+    281	013A  8B 7E 0A					 mov di, [bp + 10]	 ; di =	[bp + 10] = 4th	arg
+    282
+    283	013D  83 C7 04					 add di, 4h
+    284	0140  03 7E 0C					 add di, [bp + 12]
+    285	0143  03 F8					 add di, ax
+Turbo Assembler	 Version 4.1	    04/03/26 23:37:08	    Page 6
+frame_~2.asm
+
+
+
+    286
+    287	0145  33 DB					 xor bx, bx
+    288	0147  8A E1					 mov ah, cl
+    289
+    290	0149						 @@do_while2:
+    291	0149  D1 E3					     shl bx, 1
+    292	014B  8B B7 0000e				     mov si, [strs+bx]
+    293	014F  46					     inc si	     ; skip space
+    294	0150  57					     push di
+    295	0151  2B BF 0000e				     sub di, [lens+bx]
+    296	0155  D1 EF					     shr di, 1
+    297	0157  D1 EB					     shr bx, 1
+    298	0159  D1 E7					     shl di, 1
+    299
+    300	015B						     @@do_while3:
+    301	015B  AC						 lodsb	     ; al = ds:[si]
+    302	015C  3C 23						 cmp al, '#'
+    303	015E  74 03						 je @@exit_do_while3
+    304	0160  AB						 stosw	     ; memory es:[di] =	ax
+    305	0161  EB F8						 jmp @@do_while3
+    306
+    307	0163						     @@exit_do_while3:
+    308
+    309	0163  5F					     pop di
+    310	0164  03 7E 0C					     add di, [bp + 12]
+    311	0167  43					     inc bx
+    312	0168  3B DA					     cmp bx, dx
+    313	016A  75 DD					     jne @@do_while2
+    314
+    315	016C  8B E5					 mov sp, bp	 ; эпилог	функции
+    316	016E  5D					 pop bp
+    317	016F  C3					 ret
+    318	0170						 endp
+    319
+    320				     end
+Turbo Assembler	 Version 4.1	    04/03/26 23:37:08	    Page 7
+Symbol Table
+
+
+
+
+Symbol Name			  Type	 Value
+
+??DATE				  Text	 "04/03/26"
+??FILENAME			  Text	 "frame_~2"
+??TIME				  Text	 "23:37:08"
+??VERSION			  Number 040A
+@32BIT				  Text	 0
+@@DO_WHILE			  Near	 DGROUP:006D
+@@DO_WHILE			  Near	 DGROUP:0099
+@@DO_WHILE2			  Near	 DGROUP:0149
+@@DO_WHILE3			  Near	 DGROUP:015B
+@@EXIT				  Near	 DGROUP:00AF
+@@EXIT_DO_WHILE3		  Near	 DGROUP:0163
+@@FINISH			  Near	 DGROUP:008E
+@@LOOP_1			  Near	 DGROUP:00E6
+@@NO_CHANGE_AX			  Near	 DGROUP:00A6
+@CODE				  Text	 DGROUP
+@CODESIZE			  Text	 0
+@CPU				  Text	 0707H
+@CURSEG				  Text	 _TEXT
+@DATA				  Text	 DGROUP
+@DATASIZE			  Text	 0
+@FILENAME			  Text	 FRAME_~2
+@INTERFACE			  Text	 000H
+@MODEL				  Text	 1
+@STACK				  Text	 DGROUP
+@WORDSIZE			  Text	 2
+COUNTANDSAVESTRINGS		  Near	 DGROUP:005D
+DRAWFRAMEWITHTEXTINGIVENPOSITION  Near	 DGROUP:0000
+FINDMAXLENGTH			  Near	 DGROUP:0090
+GETNUMBER			  Near	 DGROUP:---- Extern
+GETNUMBERS			  Near	 DGROUP:---- Extern
+LENS				  Word	 DGROUP:---- Extern
+MAX_LENGTH_OF_STRING		  Number 0064
+PRINTBACKANDFRAME		  Near	 DGROUP:00B0
+PRINTSTRING			  Near	 DGROUP:0110
+PRINTTEXT			  Near	 DGROUP:012E
+STRS				  Word	 DGROUP:---- Extern
+VAR				  Word	 DGROUP:---- Extern
+
+Groups & Segments		  Bit Size Align  Combine Class
+
+DGROUP				  Group
+  _DATA				  16  0000 Word	  Public  DATA
+  _TEXT				  16  0170 Word	  Public  CODE
+

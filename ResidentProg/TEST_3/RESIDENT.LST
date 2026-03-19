@@ -1,0 +1,356 @@
+Turbo Assembler	 Version 4.1	    05/03/26 23:07:26	    Page 1
+resident.asm
+
+
+
+      1				     .286
+      2	0000			     .model tiny
+      3	0000			     .code
+      4				     org 100h
+      5
+      6	      =000C		     POP_KEY	 equ 0ch		     ; прерывание будет			    +
+      7				     срабатывать при нажатии - или _
+      8				     locals @@
+      9
+     10				     EXTRN  MoveRegisterToTextRegister:NEAR
+     11				     EXTRN  FillOutDrawAndSaveBuffer:NEAR
+     12				     EXTRN  DrawFrameInVideoMemory:NEAR
+     13				     EXTRN  DeleteFrameAndFreeBuffers:NEAR
+     14				     EXTRN  CompareAndUpdatesBuffers:NEAR
+     15				     EXTRN  SetColorsOfFrame:NEAR
+     16				     EXTRN  EndOfInt:BYTE
+     17
+     18				     PUBLIC SaveBuffer
+     19				     PUBLIC DrawBuffer
+     20				     PUBLIC TextRegisters
+     21				     PUBLIC NumRegisters
+     22
+     23				     ;-------------------------------------------------------------------------------------
+     24				     ; SaveOtherRegisters - macro for find out values of registers
+     25				     ;-------------------------------------------------------------------------------------
+     26				     SaveOtherRegisters	 MACRO
+     27							 mov cs:[NumRegisters],	ax
+     28							 mov cs:[NumRegisters+2], bx
+     29							 mov cs:[NumRegisters+4], cx
+     30							 mov cs:[NumRegisters+6], dx
+     31							 mov cs:[NumRegisters+8], si
+     32							 mov cs:[NumRegisters+10], di
+     33							 mov cs:[NumRegisters+12], bp
+     34							 mov cs:[NumRegisters+16], ds
+     35							 mov cs:[NumRegisters+18], es
+     36							 mov cs:[NumRegisters+20], ss
+     37							 mov bx, sp
+     38							 mov ax, ss:[bx+8]
+     39							 mov cs:[NumRegisters+24], ax		 ; получили ip
+     40							 mov ax, ss:[bx+10]
+     41							 mov cs:[NumRegisters+22], ax		 ; получили cs
+     42							 add bx, 14
+     43							 mov cs:[NumRegisters+14], bx		 ; получили sp
+     44							 ENDM
+     45
+     46	0100			     Start:
+     47						 ; mov ax, offset FindOutRegisters
+     48						 ; mov ax, offset FillOutDrawAndSaveBuffer
+     49						 ; mov ax, offset DrawFrameInVideoMemory
+     50						 ; mov ax, offset DeleteFrameAndFreeBuffers
+     51						 ; mov ax, offset CompareAndUpdatesBuffers
+     52						 ; mov ax, offset EndOfInt			 - для проверки
+     53
+     54						 ; Садимся на 9-ое прерывание (09h	- клавиатура IRQ1)
+     55
+     56	0100  E8 0000e				 call SetColorsOfFrame
+     57	0103  B8 3509				 mov ax, 3509h		 ; 35-ая функция 21-ого прерывания    +
+Turbo Assembler	 Version 4.1	    05/03/26 23:07:26	    Page 2
+resident.asm
+
+
+
+     58				     берёт	из таблицы
+     59									 ; прерываний	адрес старого	    +
+     60				     обработчика, номер	которого
+     61									 ; мы	положили в AL,	и кладёт		    +
+     62				     сегментную часть адреса в es,
+     63									 ; а смещение в bx
+     64	0106  CD 21				 int 21h
+     65	0108  8C 06 01BFr			 mov SegOld09, es	 ; SegOld09 = es
+     66	010C  89 1E 01BDr			 mov OfsOld09, bx	 ; OfsOld09 = bx
+     67
+     68	0110  BA 0124r				 mov dx, offset	MyOwn09	 ; dx =	смещение MyOwn09
+     69	0113  B8 2509				 mov ax, 2509h		 ; 25-aя функция 21-ого прерывания	    +
+     70				     устанавливает	в таблицу
+     71									 ; прерываний	на месте	функции,	    +
+     72				     которую мы указываем в AL,
+     73									 ; смещение, указанное	в dx
+     74	0116  CD 21				 int 21h
+     75
+     76						 ; Садимся на 8-ое прерывание (08h	- таймерное	    +
+     77				     прерывание IRQ0)
+     78				     ;		   mov ax, 3508h	   ;
+     79				     ;		   int 21h
+     80				     ;
+     81				     ;		   mov SegOld08, es	   ;
+     82				     ;		   mov OfsOld08, bx	   ;
+     83				     ;
+     84				     ;		   mov dx, offset MyOwn08  ;
+     85				     ;		   mov ax, 2508h	   ;
+     86				     ;					   ;
+     87				     ;					   ;
+     88				     ;		   int 21h		   ; здесь	аналогично коду выше
+     89
+     90						 ; Теперь	нужно сделать программу резидентной
+     91
+     92	0118  B8 3100				 mov ax, 3100h		 ; для этого есть 31-ая функция	    +
+     93				     21-ого прерывания
+     94	011B  BA 0000e				 mov dx, offset	EndOfInt ; dx =	смещение метки EndOfInt,		    +
+     95				     соответствующее концу
+     96									 ; программы
+     97
+     98	011E  C1 EA 04				 shr dx, 4		 ; 31-ая функция сохраняет память   +
+     99				     16-байтными параграфами.
+    100									 ; Поэтому мы указываем ей		    +
+    101				     смещение EndOfInt,	делённое на 16
+    102	0121  42				 inc dx			 ; Деление должно быть	с		    +
+    103				     округлением в большую сторону,
+    104									 ; чтобы наша программа не была	    +
+    105				     "обрезана"
+    106	0122  CD 21				 int 21h
+    107
+    108				     ; Обработчик 9-ого прерывания
+    109	0124			     MyOwn09	 proc
+    110	0124  50 53 06 52			 push ax bx es dx	 ; сохраняем регистры,	которые	    +
+    111				     будут	нами использованы
+    112						 SaveOtherRegisters
+1   113	0128  2E: A3 057Br				 mov cs:[NumRegisters],	ax
+1   114	012C  2E: 89 1E	057Dr				 mov cs:[NumRegisters+2], bx
+Turbo Assembler	 Version 4.1	    05/03/26 23:07:26	    Page 3
+resident.asm
+
+
+
+1   115	0131  2E: 89 0E	057Fr				 mov cs:[NumRegisters+4], cx
+1   116	0136  2E: 89 16	0581r				 mov cs:[NumRegisters+6], dx
+1   117	013B  2E: 89 36	0583r				 mov cs:[NumRegisters+8], si
+1   118	0140  2E: 89 3E	0585r				 mov cs:[NumRegisters+10], di
+1   119	0145  2E: 89 2E	0587r				 mov cs:[NumRegisters+12], bp
+1   120	014A  2E: 8C 1E	058Br				 mov cs:[NumRegisters+16], ds
+1   121	014F  2E: 8C 06	058Dr				 mov cs:[NumRegisters+18], es
+1   122	0154  2E: 8C 16	058Fr				 mov cs:[NumRegisters+20], ss
+1   123	0159  8B DC					 mov bx, sp
+1   124	015B  36: 8B 47	08				 mov ax, ss:[bx+8]
+1   125	015F  2E: A3 0593r				 mov cs:[NumRegisters+24], ax		 ; получили ip
+1   126	0163  36: 8B 47	0A				 mov ax, ss:[bx+10]
+1   127	0167  2E: A3 0591r				 mov cs:[NumRegisters+22], ax		 ; получили cs
+1   128	016B  83 C3 0E					 add bx, 14
+1   129	016E  2E: 89 1E	0589r				 mov cs:[NumRegisters+14], bx		 ; получили sp
+    130
+    131	0173  E4 60				 in al,	60h		 ; al =	сканкод нажатой клавиши
+    132	0175  3C 0C				 cmp al, POP_KEY	 ; Сравниваем	нажатую клавишу с    +
+    133				     горячей
+    134	0177  74 03				 je  @@NewInterrupt	 ; Если наша клавиша, то переходим+
+    135				     в	наш обработчик
+    136	0179  EB 3D 90				 jmp @@OldInterrupt	 ; Если не наша клавиша, то		    +
+    137				     переходим	в дефолтный обработчик
+    138
+    139	017C					 @@NewInterrupt:
+    140	017C  1E				     push ds		 ; так все переменные и массивы,    +
+    141				     объявленные здесь,	лежат
+    142	017D  8C C8				     mov ax, cs		 ; в code segment, а адресация по		    +
+    143				     умолчанию	идёт от ds,
+    144	017F  8E D8				     mov ds, ax		 ; мы	временно делаем ds = cs (ниже	мы+
+    145				     вернём как было)
+    146
+    147	0181  80 3E 01C1r 00			     cmp [IsFrameOn], 0	      ;	(нужны ли скобки?)
+    148	0186  74 02				     je	@@DrawFrame
+    149	0188  75 10				     jne @@DeleteFrame
+    150
+    151	018A					     @@DrawFrame:
+    152	018A  E8 0000e					 call MoveRegisterToTextRegister
+    153	018D  E8 0000e					 call FillOutDrawAndSaveBuffer
+    154	0190  E8 0000e					 call DrawFrameInVideoMemory
+    155	0193  F6 16 01C1r				 not [IsFrameOn]
+    156	0197  EB 0B 90					 jmp @@finishInt
+    157
+    158	019A					     @@DeleteFrame:
+    159	019A  F6 16 01C1r				 not [IsFrameOn]
+    160	019E  E8 0000e					 call DeleteFrameAndFreeBuffers
+    161	01A1  EB 01 90					 jmp @@finishInt
+    162
+    163	01A4					 @@finishInt:
+    164
+    165	01A4  1F				 pop ds
+    166
+    167	01A5  E4 61				 in al,	61h		 ;
+    168	01A7  0C 80				 or al,	80h		 ;
+    169	01A9  E6 61				 out 61h, al		 ;
+    170	01AB  24 7F				 and al, not 80h	 ;
+    171	01AD  E6 61				 out 61h, al		 ; Стандартная операция "мигания  +
+Turbo Assembler	 Version 4.1	    05/03/26 23:07:26	    Page 4
+resident.asm
+
+
+
+    172				     битом", сигнализирующая о том,
+    173									 ; что прерывание приняло		    +
+    174				     сканкод, и	можно готовить следующий
+    175
+    176	01AF  B0 20				 mov al, 20h		 ;
+    177	01B1  E6 20				 out 20h, al		 ; Сигнал	о том, что обработка IRQ1   +
+    178				     завершен
+    179	01B3  5A 07 5B 58			 pop dx	es bx ax	 ; возвращаем	регистры обратно
+    180	01B7  CF				 iret
+    181
+    182	01B8					 @@OldInterrupt:
+    183	01B8  5A 07 5B 58			 pop dx	es bx ax	 ; возвращаем	регистры обратно
+    184	01BC  EA				 db 0eah
+    185	01BD  0000		     OfsOld09	 dw 0
+    186	01BF  0000		     SegOld09	 dw 0
+    187
+    188	01C1  00		     IsFrameOn	 db 0	     ; если	IsFrameOn = 0, то рамки в данный момент +
+    189				     на экране нет
+    190							     ; иначе (IsFrameOn = 1) - она есть
+    191	01C2					 endp
+    192
+    193				     ; Обработчик 8-ого прерывания
+    194				     ; MyOwn08	   proc
+    195				     ;		   push	ax es ds       ; сохраняем регистры, которые	    +
+    196				     будут	нами использованы
+    197				     ;		   cmp cs:[IsFrameOn], 0	; проверяем, показывается ли +
+    198				     на экране рамка
+    199				     ;
+    200				     ;		   je @@OldInterrupt	   ; если нет - то идём в	старый	    +
+    201				     обработчик
+    202				     ;		   jne @@NewInterrupt	   ; если есть - нужна обработка	    +
+    203				     буферов
+    204				     ;
+    205				     ;		   @@NewInterrupt:
+    206				     ;		       mov ax, cs
+    207				     ;		       mov ds, ax
+    208				     ;		       call CompareAndUpdatesBuffers
+    209				     ;
+    210				     ;		   @@OldInterrupt:
+    211				     ;		   pop ds es ax		; возвращаем регистры	обратно
+    212				     ;		   db 0eah
+    213				     ; OfsOld08	   dw 0
+    214				     ; SegOld08	   dw 0
+    215				     ;		   endp
+    216
+    217				     ; MyOwn08 proc
+    218				     ;
+    219				     ;	       pushf		      ;	сохранить флаги
+    220				     ;	       push ax
+    221				     ;	       push es
+    222				     ;	       push ds
+    223				     ;
+    224				     ;	       cmp cs:[IsFrameOn], 0
+    225				     ;	       je  GoOld
+    226				     ;
+    227				     ;	       mov ax, cs
+    228				     ;	       mov ds, ax	      ;	переключаем DS на свой	сегмент
+Turbo Assembler	 Version 4.1	    05/03/26 23:07:26	    Page 5
+resident.asm
+
+
+
+    229				     ;
+    230				     ;	       call CompareAndUpdatesBuffers
+    231				     ;
+    232				     ; GoOld:
+    233				     ;	       pop ds
+    234				     ;	       pop es
+    235				     ;	       pop ax
+    236				     ;	       db 0EAh
+    237				     ; OfsOld08	dw 0
+    238				     ; SegOld08	dw 0
+    239				     ;
+    240				     ;	       endp
+    241
+    242				     even
+    243	01C2  C8*(0000)		     SaveBuffer	     dw	200 dup(0)
+    244
+    245				     even
+    246	0352  C8*(0000)		     DrawBuffer	     dw	200 dup(0)
+    247
+    248				     even
+    249	04E2  20 33 30 20 33 30	20+  TextRegisters   db	' 30 30	30 ax =	0000# bx = 0000# cx = 0000# dx = 0000# si = 0000# di = 0000#+
+    250	      33 30 20 61 78 20	3D+  bp	= 0000#	sp = 0000# ds =	0000# es = 0000# ss = 0000# cs = 0000# ip = 0000#$'
+    251	      20 30 30 30 30 23	20+
+    252	      62 78 20 3D 20 30	30+
+    253	      30 30 23 20 63 78	20+
+    254	      3D 20 30 30 30 30	23+
+    255	      20 64 78 20 3D 20	30+
+    256	      30 30 30 23 20 73	69+
+    257	      20 3D 20 30 30 30	30+
+    258	      23 20 64 69 20 3D	20+
+    259	      30 30 30 30 23 20	62+
+    260	      70 20 3D 20 30 30	30+
+    261	      30 23 20 73 70 20	3D+
+    262	      20 30 30 30 30 23	20+
+    263	      64 73 20 3D 20 30	30+
+    264	      30 30 23 20 65 73	20+
+    265	      3D 20 30 30 30 30	23+
+    266	      20 73 73 20 3D 20	30+
+    267	      30 30 30 23 20 63	73+
+    268	      20 3D 20 30 30 30	30+
+    269	      23 20 69 70 20 3D	20+
+    270	      30 30 30 30 23 24
+    271
+    272	057B  0D*(0000)		     NumRegisters    dw	13 dup(0)
+    273
+    274				     end	 Start
+Turbo Assembler	 Version 4.1	    05/03/26 23:07:26	    Page 6
+Symbol Table
+
+
+
+
+Symbol Name			  Type	 Value
+
+??DATE				  Text	 "05/03/26"
+??FILENAME			  Text	 "resident"
+??TIME				  Text	 "23:07:26"
+??VERSION			  Number 040A
+@32BIT				  Text	 0
+@@DELETEFRAME			  Near	 DGROUP:019A
+@@DRAWFRAME			  Near	 DGROUP:018A
+@@FINISHINT			  Near	 DGROUP:01A4
+@@NEWINTERRUPT			  Near	 DGROUP:017C
+@@OLDINTERRUPT			  Near	 DGROUP:01B8
+@CODE				  Text	 DGROUP
+@CODESIZE			  Text	 0
+@CPU				  Text	 0707H
+@CURSEG				  Text	 _TEXT
+@DATA				  Text	 DGROUP
+@DATASIZE			  Text	 0
+@FILENAME			  Text	 RESIDENT
+@INTERFACE			  Text	 000H
+@MODEL				  Text	 1
+@STACK				  Text	 DGROUP
+@WORDSIZE			  Text	 2
+COMPAREANDUPDATESBUFFERS	  Near	 DGROUP:---- Extern
+DELETEFRAMEANDFREEBUFFERS	  Near	 DGROUP:---- Extern
+DRAWBUFFER			  Word	 DGROUP:0352
+DRAWFRAMEINVIDEOMEMORY		  Near	 DGROUP:---- Extern
+ENDOFINT			  Byte	 DGROUP:---- Extern
+FILLOUTDRAWANDSAVEBUFFER	  Near	 DGROUP:---- Extern
+ISFRAMEON			  Byte	 DGROUP:01C1
+MOVEREGISTERTOTEXTREGISTER	  Near	 DGROUP:---- Extern
+MYOWN09				  Near	 DGROUP:0124
+NUMREGISTERS			  Word	 DGROUP:057B
+OFSOLD09			  Word	 DGROUP:01BD
+POP_KEY				  Number 000C
+SAVEBUFFER			  Word	 DGROUP:01C2
+SEGOLD09			  Word	 DGROUP:01BF
+SETCOLORSOFFRAME		  Near	 DGROUP:---- Extern
+START				  Near	 DGROUP:0100
+TEXTREGISTERS			  Byte	 DGROUP:04E2
+
+Macro Name
+
+SAVEOTHERREGISTERS
+
+Groups & Segments		  Bit Size Align  Combine Class
+
+DGROUP				  Group
+  _DATA				  16  0000 Word	  Public  DATA
+  _TEXT				  16  0595 Word	  Public  CODE
+
